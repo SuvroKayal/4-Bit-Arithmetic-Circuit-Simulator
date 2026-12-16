@@ -657,3 +657,6 @@ The central learning point is **hardware reuse through input selection**: instea
 **Core implementation:** Python  
 **Interactive implementation:** HTML, CSS, JavaScript  
 **Verification:** 1,024 test cases
+
+## description video:
+https://github.com/SuvroKayal/https://4-bit-arithmetic-circuit/raw/main/4-bit-arithmetic.mp4
