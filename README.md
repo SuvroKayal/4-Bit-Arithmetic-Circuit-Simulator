@@ -85,39 +85,120 @@ LUMEN/
 
 ---
 
-## Windows 11 Installation & Setup
+## Prerequisites
 
-Prerequisites:
-- **Node.js 18+** (tested with Node v24.20.0, npm 11.19.0)
-- **Python 3.12+**
+- **Python 3.12** recommended (3.12+)
+- **Node.js and npm** (Node.js 18+ recommended)
+- **Git**
+- **VS Code** or **Antigravity** (optional)
 
-### 1. Backend Setup
+Verify your installations in PowerShell:
 
 ```powershell
+python --version
+node --version
+npm --version
+git --version
+```
+
+---
+
+## Backend Setup (Windows PowerShell)
+
+1. Open a PowerShell terminal and start the FastAPI server:
+
+```powershell
+# Navigate to project root
+cd C:\Users\suvro\Downloads\LUMEN
+
+# Activate the existing virtual environment
+backend\.venv\Scripts\Activate.ps1
+
+# Navigate to backend
 cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
+
+# Start FastAPI server
+python -m uvicorn app.main:app --reload
 ```
 
-Start the FastAPI backend (from `backend/`):
+> **Note:** If `backend\.venv` does not exist yet on a fresh setup, create it from the project root with `python -m venv backend\.venv` and install dependencies with `backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt`.
+
+If PowerShell blocks script execution when activating the virtual environment, run this temporary session-only command and then activate again:
 
 ```powershell
-uvicorn app.main:app --reload
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+backend\.venv\Scripts\Activate.ps1
 ```
 
-The API will run at `http://127.0.0.1:8000`.
+Once running, the backend is available at:
+- **API:** `http://127.0.0.1:8000`
+- **Swagger documentation:** `http://127.0.0.1:8000/docs`
+- **Health check:** `http://127.0.0.1:8000/api/health`
 
-### 2. Frontend Setup
+Keep this backend terminal open while using LUMEN.
 
-From the repository root:
+---
+
+## Frontend Setup (Second Terminal)
+
+The frontend must run in a **separate** PowerShell terminal alongside the backend.
 
 ```powershell
+# Navigate to project root
+cd C:\Users\suvro\Downloads\LUMEN
+
+# Install dependencies (first-time setup only)
 npm install
+
+# Start Vite development server
 npm run dev
 ```
 
-Vite runs at `http://localhost:3000` and proxies `/api/*` requests to `http://127.0.0.1:8000`.
+- The default frontend URL is `http://localhost:3000`.
+- If port `3000` is occupied, Vite may select another port—always open the actual URL printed in the Vite terminal output.
+- Vite proxies `/api/*` requests to `http://127.0.0.1:8000`.
+- Keep **both** the backend and frontend terminals open while using LUMEN.
+
+---
+
+## AI Instructor Configuration (Optional)
+
+AI integration is **optional**. All circuit simulations, truth tables, and guided lessons work without an AI API key using the built-in deterministic instructor fallback.
+
+Supported environment variables (see [.env.example](.env.example)):
+
+- `LUMEN_AI_PROVIDER` — `none` (default, deterministic fallback), `gemini`, or `openai`
+- `LUMEN_AI_API_KEY` — API key for the selected provider (never exposed to frontend code)
+- `LUMEN_AI_MODEL` — Model name (default `gemini-2.5-flash`; set an OpenAI model such as `gpt-4o-mini` if using `openai`)
+- `LUMEN_AI_TIMEOUT_SECONDS` — Request timeout in seconds (default `8.0`, clamped between `1.0` and `30.0`)
+- `LUMEN_AI_MAX_REQUESTS_PER_MINUTE` — In-memory rate limit per minute (default `30`, minimum `1`)
+
+### Configuring the Backend Environment
+
+`backend/app/core/config.py` reads these settings directly from process environment variables (`os.getenv`). You can configure them in either of two ways:
+
+1. **Using `backend/.env` with Uvicorn:**
+   Copy `.env.example` to `backend\.env`:
+
+   ```powershell
+   Copy-Item .env.example backend\.env
+   ```
+
+   Edit `backend\.env` to set `LUMEN_AI_PROVIDER` to `gemini` or `openai` and add your `LUMEN_AI_API_KEY`, then start Uvicorn from `backend\` with `--env-file .env`:
+
+   ```powershell
+   python -m uvicorn app.main:app --reload --env-file .env
+   ```
+
+2. **Using PowerShell session variables:**
+   Set the variables in the backend PowerShell terminal before starting `uvicorn`:
+
+   ```powershell
+   $env:LUMEN_AI_PROVIDER = "gemini"
+   $env:LUMEN_AI_API_KEY = "your-api-key-here"
+   ```
+
+> **Security:** Never commit `backend/.env` (`.env` files are ignored by `.gitignore`) and never expose API keys in frontend code.
 
 ---
 
@@ -131,41 +212,43 @@ Vite runs at `http://localhost:3000` and proxies `/api/*` requests to `http://12
 - `POST /api/instructor/explain` — Generates operation explanations, hints, and follow-up questions using the configured AI provider (`LUMEN_AI_PROVIDER`) with automatic deterministic fallback.
 - `POST /api/feedback` — Accepts demo feedback into in-memory storage (non-persistent).
 
-### Optional AI Instructor Environment Variables (Backend Only)
+---
 
-- `LUMEN_AI_PROVIDER` — `none` (default, deterministic fallback), `gemini`, or `openai`
-- `LUMEN_AI_API_KEY` — Provider API key (never exposed to frontend)
-- `LUMEN_AI_MODEL` — Model name (default `gemini-2.5-flash`)
-- `LUMEN_AI_TIMEOUT_SECONDS` — Request timeout in seconds (default `8.0`)
-- `LUMEN_AI_MAX_REQUESTS_PER_MINUTE` — In-memory rate limit (default `30`)
+## Testing and Production Build
+
+Run these commands from the project root (`C:\Users\suvro\Downloads\LUMEN`):
+
+```powershell
+# Backend tests
+backend\.venv\Scripts\python.exe -m pytest backend\tests -v
+
+# Frontend tests
+npm test
+
+# Circuit engine tests
+npm run test:engine
+
+# Production build
+npm run build
+```
 
 ---
 
-## Testing & Build Commands
+## Troubleshooting
 
-### Backend Tests (Pytest)
-
-```powershell
-backend\.venv\Scripts\python.exe -m pytest backend\tests -v
-```
-
-### Frontend Tests (Vitest + React Testing Library)
-
-```powershell
-npm test
-```
-
-### Exhaustive Circuit Engine Tests (Node)
-
-```powershell
-npm run test:engine
-```
-
-### Production Frontend Build
-
-```powershell
-npm run build
-```
+- **Port 8000 or 3000 already in use:**
+  - Check which process is using the port in PowerShell: `Get-NetTCPConnection -LocalPort 8000` (or `3000`), then stop the conflicting process with `Stop-Process -Id <PID>` or close the existing terminal.
+  - For the frontend, if Vite selects a different port, use the exact URL printed in the Vite terminal.
+- **Python virtual environment activation problems:**
+  - If `Activate.ps1` is blocked by execution policy, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` and try `backend\.venv\Scripts\Activate.ps1` again.
+  - Alternatively, run commands directly with `backend\.venv\Scripts\python.exe` without activating.
+- **Missing Node dependencies:**
+  - Run `npm install` from the project root (`C:\Users\suvro\Downloads\LUMEN`) before running `npm run dev`, `npm test`, or `npm run build`.
+- **Backend unavailable / frontend API connection errors:**
+  - Ensure the backend terminal is open and running `python -m uvicorn app.main:app --reload` from `backend\`.
+  - Verify `http://127.0.0.1:8000/api/health` responds in your browser. When offline, the frontend displays an error banner and falls back to the local circuit engine.
+- **AI provider unavailable (deterministic fallback):**
+  - If `LUMEN_AI_PROVIDER` is `none`, the API key is missing/invalid, the rate limit is reached, or the provider request fails, the backend automatically returns a deterministic explanation without crashing.
 
 ---
 
