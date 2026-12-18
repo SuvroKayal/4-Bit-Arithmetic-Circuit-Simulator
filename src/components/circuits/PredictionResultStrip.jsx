@@ -1,4 +1,12 @@
-import { CheckCircle2, HelpCircle, Play } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, HelpCircle, Mic, MicOff, Play, Volume2, VolumeX } from 'lucide-react';
+import {
+  isSpeechRecognitionSupported,
+  isVoiceSupported,
+  speakText,
+  startSpeechRecognition,
+  stopSpeech,
+} from '../../utils/voiceEngine';
 
 function getActualFields(circuit, result) {
   if (!result?.outputs) return [];
@@ -87,7 +95,69 @@ export default function PredictionResultStrip({
   predictionStatus,
   loading,
   onRunCircuit,
+  onAskWhy,
+  askWhyLoading = false,
+  askWhyResult = null,
+  askWhyHistory = [],
 }) {
+  const [askQuestion, setAskQuestion] = useState('');
+  const [speechState, setSpeechState] = useState('idle'); // idle | listening | processing | success | error
+  const [speechMessage, setSpeechMessage] = useState(null);
+  const [ttsSpeaking, setTtsSpeaking] = useState(false);
+  const recognitionRef = useRef(null);
+  const sttSupported = isSpeechRecognitionSupported();
+  const ttsSupported = isVoiceSupported();
+
+  useEffect(() => {
+    setAskQuestion('');
+    setSpeechState('idle');
+    setSpeechMessage(null);
+    setTtsSpeaking(false);
+    stopSpeech();
+    return () => {
+      recognitionRef.current?.cancel();
+      stopSpeech();
+    };
+  }, [circuit.id]);
+
+  const handleMicToggle = () => {
+    stopSpeech();
+    setTtsSpeaking(false);
+    if (speechState === 'listening' || speechState === 'processing') {
+      recognitionRef.current?.cancel();
+      recognitionRef.current = null;
+      return;
+    }
+    if (!sttSupported) {
+      setSpeechState('error');
+      setSpeechMessage('Voice input is not supported in this browser. Type your question below.');
+      return;
+    }
+    setSpeechMessage(null);
+    recognitionRef.current = startSpeechRecognition({
+      onListening: () => {
+        setSpeechState('listening');
+        setSpeechMessage('Listening… speak your question.');
+      },
+      onProcessing: () => {
+        setSpeechState('processing');
+        setSpeechMessage('Processing speech…');
+      },
+      onResult: (transcript) => {
+        setAskQuestion(transcript);
+        setSpeechState('success');
+        setSpeechMessage('Transcribed. Review or edit your question, then click Ask Why.');
+      },
+      onError: (msg) => {
+        setSpeechState('error');
+        setSpeechMessage(msg);
+      },
+      onCancel: () => {
+        setSpeechState('idle');
+        setSpeechMessage(null);
+      },
+    });
+  };
   const fields = getActualFields(circuit, result);
   const interpretation = getPlainInterpretation(circuit, result);
 
@@ -152,6 +222,16 @@ export default function PredictionResultStrip({
             <span className="panel-kicker">Circuit result</span>
             <h2>Actual output</h2>
           </div>
+          {onAskWhy && (
+            <button
+              type="button"
+              className="button button-small button-secondary"
+              onClick={() => onAskWhy(askQuestion.trim() || undefined)}
+              disabled={askWhyLoading || !result}
+            >
+              <HelpCircle size={14} /> {askWhyLoading ? 'Explaining...' : 'Ask Why'}
+            </button>
+          )}
         </div>
         <div className="output-summary">
           {fields.map((f) => (
@@ -163,6 +243,103 @@ export default function PredictionResultStrip({
           ))}
         </div>
         <p className="result-interpretation">{interpretation}</p>
+        {onAskWhy && (
+          <div className="ask-why-input-row" style={{ display: 'flex', gap: '8px', marginTop: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <input
+              type="text"
+              value={askQuestion}
+              onChange={(e) => setAskQuestion(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !askWhyLoading) {
+                  e.preventDefault();
+                  onAskWhy(askQuestion);
+                }
+              }}
+              placeholder="Optional: type or speak a question about this output..."
+              aria-label="Ask Why question"
+              style={{
+                flex: '1 1 200px',
+                minHeight: '38px',
+                padding: '6px 10px',
+                borderRadius: '3px',
+                border: '1px solid var(--border)',
+                background: 'var(--bg-primary)',
+                color: 'var(--text-primary)',
+              }}
+            />
+            <button
+              type="button"
+              className="button button-small button-secondary"
+              onClick={handleMicToggle}
+              aria-label={speechState === 'listening' ? 'Cancel voice input' : 'Speak question'}
+              title={sttSupported ? 'Speak question' : 'Voice input unsupported in this browser'}
+            >
+              {speechState === 'listening' ? <MicOff size={14} /> : <Mic size={14} />}
+              {speechState === 'listening' ? 'Cancel' : 'Mic'}
+            </button>
+          </div>
+        )}
+        {speechMessage && (
+          <p
+            role="status"
+            aria-live="polite"
+            className={speechState === 'error' ? 'voice-error-note' : 'ai-explain-meta'}
+            style={{ marginTop: '6px' }}
+          >
+            {speechMessage}
+          </p>
+        )}
+        {askWhyResult && (
+          <div className="ai-explain-card" role="region" aria-label="Ask Why explanation">
+            <div
+              className="ai-explain-meta mono"
+              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
+            >
+              <span>
+                ASK WHY • {askWhyResult.source === 'ai' ? askWhyResult.provider.toUpperCase() : 'DETERMINISTIC FALLBACK'}
+              </span>
+              {ttsSupported && (
+                <button
+                  type="button"
+                  className="button button-small button-secondary"
+                  onClick={() => {
+                    if (ttsSpeaking) {
+                      stopSpeech();
+                      setTtsSpeaking(false);
+                      return;
+                    }
+                    const spoken = `${askWhyResult.explanation} ${askWhyResult.hint ? `Hint: ${askWhyResult.hint}` : ''}`.trim();
+                    speakText(spoken, {
+                      onStart: () => setTtsSpeaking(true),
+                      onEnd: () => setTtsSpeaking(false),
+                      onError: () => setTtsSpeaking(false),
+                    });
+                  }}
+                >
+                  {ttsSpeaking ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                  {ttsSpeaking ? 'Stop Voice' : 'Listen'}
+                </button>
+              )}
+            </div>
+            <p>{askWhyResult.explanation}</p>
+            <p className="ai-followup">
+              <strong>Hint:</strong> {askWhyResult.hint}
+            </p>
+            <p className="ai-followup">
+              <strong>Check:</strong> {askWhyResult.followUpQuestion}
+            </p>
+            {askWhyHistory.length > 2 && (
+              <div className="ai-history-list" style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid var(--border)' }}>
+                <div className="ai-explain-meta mono">RECENT CONTEXT ({askWhyHistory.length} TURNS)</div>
+                {askWhyHistory.slice(0, -1).map((turn, idx) => (
+                  <p key={`${turn.role}-${idx}`} className="ai-followup" style={{ marginTop: '4px' }}>
+                    <strong>{turn.role === 'student' ? 'You:' : 'Tutor:'}</strong> {turn.text}
+                  </p>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

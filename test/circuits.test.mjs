@@ -137,5 +137,24 @@ test('4-bit Arithmetic Unit verifies all 4 operations and A + NOT(B) + 1 subtrac
     assert.equal(decRes.outputs.result, (a + 15) & 15);
     assert.equal(decRes.outputs.flag, a === 0 ? 1 : 0);
   }
-  assert.equal(truthTableFor('arithmetic-unit').length, 64);
+  const rows = truthTableFor('arithmetic-unit');
+  assert.equal(rows.length, 1024);
+  const seen = new Set();
+  for (const { input, output } of rows) {
+    seen.add(`${input.a}:${input.b}:${input.operation}`);
+    if (input.operation === 'add') {
+      assert.equal(output.result, (input.a + input.b) & 15);
+      assert.equal(output.flag, input.a + input.b > 15 ? 1 : 0);
+    } else if (input.operation === 'sub') {
+      assert.equal(output.result, (input.a - input.b) & 15);
+      assert.equal(output.flag, input.a < input.b ? 1 : 0);
+    } else if (input.operation === 'inc') {
+      assert.equal(output.result, (input.a + 1) & 15);
+      assert.equal(output.flag, input.a === 15 ? 1 : 0);
+    } else {
+      assert.equal(output.result, (input.a - 1) & 15);
+      assert.equal(output.flag, input.a === 0 ? 1 : 0);
+    }
+  }
+  assert.equal(seen.size, 1024);
 });

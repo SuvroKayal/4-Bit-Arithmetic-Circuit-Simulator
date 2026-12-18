@@ -5,7 +5,12 @@ from typing import Any, Protocol
 
 import httpx
 
-from app.core.config import AISettings, get_ai_settings
+from app.core.config import AISettings, get_ai_settings, get_cache_settings
+from app.services.explanation_cache import (
+    build_explanation_cache_key,
+    get_explanation_cache,
+    is_personalized_payload,
+)
 
 
 class AITeachingProvider(Protocol):
@@ -38,11 +43,68 @@ class DeterministicFallbackProvider:
                 f"At {stage}, {gate} operation '{op_id}' evaluates {inputs_str} to produce {output_str} ({expr})."
             )
 
+        adaptive = payload.get("adaptiveContext") or {}
+        repeated = adaptive.get("repeatedMistakes") or []
+        misc_note = (
+            f" Watch out for recurring pattern: {', '.join(repeated)}."
+            if repeated
+            else ""
+        )
+        question = str(payload.get("question") or "").strip()
+        question_note = f" Regarding your question ('{question}'): verify how {inputs_str} drives {output_str}." if question else ""
+        student_answer = str(payload.get("studentAnswer") or "").strip()
+        answer_note = (
+            f" Compare your answer ('{student_answer}') directly against the verified output ({output_str}); "
+            "do not assume correctness unless they match."
+            if student_answer
+            else ""
+        )
+
         return {
-            "explanation": explanation,
+            "explanation": explanation + misc_note + question_note + answer_note,
             "hint": f"Focus on how {gate} transforms {inputs_str} into {output_str}.",
             "followUpQuestion": f"If one input to {op_id} flipped, how would {output_str} change?",
         }
+
+
+def _build_teaching_prompt(payload: dict[str, Any]) -> str:
+    adaptive_line = (
+        f"Adaptive Context (anonymized evidence): {json.dumps(payload['adaptiveContext'])}\n"
+        if payload.get("adaptiveContext")
+        else ""
+    )
+    question_line = (
+        f"Student Question: {payload['question']}\n"
+        if payload.get("question")
+        else ""
+    )
+    answer_line = (
+        f"Student Answer (evaluate honestly against Verified Outputs; never praise an incorrect answer): {payload['studentAnswer']}\n"
+        if payload.get("studentAnswer")
+        else ""
+    )
+    history = payload.get("history") or []
+    history_line = (
+        f"Recent Conversation History: {json.dumps(history[-6:])}\n"
+        if history
+        else ""
+    )
+    return (
+        "You are an honest digital logic tutor. Start with the verified observed result, "
+        "explain the digital logic step-by-step without recalculating or overriding any signal values, "
+        "identify common misconceptions, and never praise incorrect answers. "
+        "Keep explanations clear, concise, and suitable for both reading and spoken voice playback. "
+        "Return JSON with keys: explanation, hint, followUpQuestion.\n"
+        f"Circuit: {payload['circuitName']} ({payload['circuitId']})\n"
+        f"Level: {payload.get('level', 'standard')}\n"
+        f"Verified Inputs: {json.dumps(payload.get('inputs', {}))}\n"
+        f"Verified Outputs: {json.dumps(payload.get('outputs', {}))}\n"
+        f"Operation: {json.dumps(payload['operation'])}\n"
+        f"{adaptive_line}"
+        f"{history_line}"
+        f"{question_line}"
+        f"{answer_line}"
+    )
 
 
 class GeminiTeachingProvider:
@@ -54,18 +116,13 @@ class GeminiTeachingProvider:
     def generate_explanation(self, payload: dict[str, Any]) -> dict[str, str]:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.settings.model}:generateContent?key={self.settings.api_key}"
+            f"{self.settings.model}:generateContent"
         )
-        prompt = (
-            "You are a digital logic tutor. Explain ONLY the given verified operation without "
-            "changing any signal values. Return JSON with keys: explanation, hint, followUpQuestion.\n"
-            f"Circuit: {payload['circuitName']} ({payload['circuitId']})\n"
-            f"Level: {payload.get('level', 'standard')}\n"
-            f"Operation: {json.dumps(payload['operation'])}\n"
-        )
+        prompt = _build_teaching_prompt(payload)
         with httpx.Client(timeout=self.settings.timeout_seconds) as client:
             resp = client.post(
                 url,
+                headers={"x-goog-api-key": self.settings.api_key},
                 json={
                     "contents": [{"parts": [{"text": prompt}]}],
                     "generationConfig": {"responseMimeType": "application/json"},
@@ -89,13 +146,7 @@ class OpenAITeachingProvider:
         self.settings = settings
 
     def generate_explanation(self, payload: dict[str, Any]) -> dict[str, str]:
-        prompt = (
-            "You are a digital logic tutor. Explain ONLY the given verified operation without "
-            "changing any signal values. Return JSON with keys: explanation, hint, followUpQuestion.\n"
-            f"Circuit: {payload['circuitName']} ({payload['circuitId']})\n"
-            f"Level: {payload.get('level', 'standard')}\n"
-            f"Operation: {json.dumps(payload['operation'])}\n"
-        )
+        prompt = _build_teaching_prompt(payload)
         with httpx.Client(timeout=self.settings.timeout_seconds) as client:
             resp = client.post(
                 "https://api.openai.com/v1/chat/completions",
@@ -179,13 +230,72 @@ def explain_operation_with_ai(
             "fallbackReason": f"Unsupported AI provider '{cfg.provider}'; using deterministic fallback.",
         }
 
+    cache_cfg = get_cache_settings()
+    can_use_shared_cache = cache_cfg.enabled and not is_personalized_payload(payload)
+    cache_key: str | None = None
+    cache = None
+    if can_use_shared_cache:
+        cache_key = build_explanation_cache_key(
+            payload,
+            provider=provider.name,
+            model=cfg.model,
+            prompt_version=cache_cfg.prompt_version,
+        )
+        try:
+            cache = get_explanation_cache(cache_cfg)
+            cached = cache.get(cache_key)
+            if cached:
+                return {
+                    **cached,
+                    "source": "ai",
+                    "provider": provider.name,
+                    "fallbackReason": None,
+                }
+        except Exception:
+            cache = None
+
     try:
         content = provider.generate_explanation(payload)
+        valid_content = (
+            isinstance(content, dict)
+            and bool(str(content.get("explanation", "")).strip())
+            and bool(str(content.get("hint", "")).strip())
+            and bool(str(content.get("followUpQuestion", "")).strip())
+        )
+        if not valid_content:
+            raise ValueError("Incomplete AI response.")
+        if can_use_shared_cache and cache is not None and cache_key is not None:
+            try:
+                cache.set(
+                    cache_key,
+                    content,
+                    ttl_seconds=cache_cfg.ttl_seconds,
+                    max_entries=cache_cfg.max_entries,
+                )
+            except Exception:
+                pass
         return {
             **content,
             "source": "ai",
             "provider": provider.name,
             "fallbackReason": None,
+        }
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code if exc.response is not None else 0
+        if status in (401, 403):
+            reason = "AI authentication failed; using deterministic fallback."
+        elif status == 429:
+            reason = "AI provider quota or rate limit reached; using deterministic fallback."
+        elif status >= 500:
+            reason = "AI provider is temporarily unavailable; using deterministic fallback."
+        else:
+            reason = "AI provider request failed or timed out; using deterministic fallback."
+        content = _FALLBACK_PROVIDER.generate_explanation(payload)
+        return {
+            **content,
+            "source": "deterministic-fallback",
+            "provider": provider.name,
+            "fallbackReason": reason,
         }
     except Exception:
         content = _FALLBACK_PROVIDER.generate_explanation(payload)

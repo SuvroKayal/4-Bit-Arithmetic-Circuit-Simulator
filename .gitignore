@@ -29,6 +29,8 @@ coverage/
 .DS_Store
 Thumbs.db
 
-# Temporary files
+# Temporary files and local databases
 *.log
 *.tmp
+*.db
+.lumen_*.db

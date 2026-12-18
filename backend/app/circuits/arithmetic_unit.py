@@ -104,7 +104,8 @@ def simulate_arithmetic_unit(inputs: dict) -> dict:
 def truth_table_arithmetic_unit() -> list[dict]:
     rows = []
     for a in range(16):
-        for operation in ("add", "sub", "inc", "dec"):
-            inp = {"a": a, "b": 0, "operation": operation}
-            rows.append({"input": inp, "output": simulate_arithmetic_unit(inp)["outputs"]})
+        for b in range(16):
+            for operation in ("add", "sub", "inc", "dec"):
+                inp = {"a": a, "b": b, "operation": operation}
+                rows.append({"input": inp, "output": simulate_arithmetic_unit(inp)["outputs"]})
     return rows

@@ -20,18 +20,18 @@ export default function CircuitDiagram({
     ? `
       #${highlightedOperation.svgElementId} .svg-gate-body,
       #${highlightedOperation.svgElementId}.svg-gate-body {
-        stroke: #D9FF36 !important;
+        stroke: var(--accent) !important;
         stroke-width: 3px !important;
-        filter: drop-shadow(0 0 8px rgba(217, 255, 54, 0.85));
+        filter: drop-shadow(0 0 8px var(--accent-glow));
       }
       ${(highlightedOperation.wireIds || [])
         .map(
           (wId) => `
         #${wId} .svg-wire {
-          stroke: #D9FF36 !important;
+          stroke: var(--accent) !important;
           stroke-width: 3.4px !important;
           opacity: 1 !important;
-          filter: drop-shadow(0 0 6px rgba(217, 255, 54, 0.75));
+          filter: drop-shadow(0 0 6px var(--accent-glow));
         }
       `
         )
@@ -49,7 +49,7 @@ export default function CircuitDiagram({
         <span className="mono">INTERACTIVE SCHEMATIC — {circuit.name.toUpperCase()}</span>
         <span className="mono">1 = ELECTRIC LIME • 0 = MUTED</span>
       </div>
-      <div className="diagram-viewport">
+      <div className="diagram-viewport" role="region" aria-label={`${circuit.name} interactive schematic`}>
         {circuit.id === 'mux-4to1' && (
           <Mux4to1Diagram result={result} onInspect={setInspectText} onToggleBit={onToggleBit} />
         )}
@@ -87,7 +87,7 @@ export default function CircuitDiagram({
           />
         )}
       </div>
-      <div className="diagram-inspector">
+      <div className="diagram-inspector" role="status" aria-live="polite">
         <span>
           <strong>SIGNAL INSPECTOR:</strong>{' '}
           {highlightedOperation

@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -10,6 +11,11 @@ from app.main import app  # noqa: E402
 from app.services import ai_teaching_service  # noqa: E402
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _disable_cache_for_provider_unit_tests(monkeypatch):
+    monkeypatch.setenv("LUMEN_AI_CACHE_ENABLED", "false")
 
 SAMPLE_PAYLOAD = {
     "circuitId": "full-adder",
@@ -98,6 +104,7 @@ def test_http_401_429_503_and_malformed_json_fall_back_safely(monkeypatch):
             resp = httpx.Response(status_code, request=req)
             raise httpx.HTTPStatusError(f"HTTP {status_code}", request=req, response=resp)
 
+        monkeypatch.setenv("LUMEN_AI_CACHE_ENABLED", "false")
         monkeypatch.setattr(ai_teaching_service.httpx.Client, "post", fake_http_error)
         ai_teaching_service._REQUEST_TIMESTAMPS.clear()
         cfg = AISettings(
@@ -130,3 +137,84 @@ def test_http_401_429_503_and_malformed_json_fall_back_safely(monkeypatch):
         ),
     )
     assert out["source"] == "deterministic-fallback"
+
+
+def test_gemini_sends_api_key_in_header_not_url(monkeypatch):
+    import json
+
+    secret_key = "AIza-fake-test-secret-do-not-leak"
+    captured = {}
+
+    class SuccessGeminiResp:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": json.dumps(
+                                        {
+                                            "explanation": "XOR outputs 0 when inputs match.",
+                                            "hint": "Check A and B.",
+                                            "followUpQuestion": "What if B flips?",
+                                        }
+                                    )
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+
+    def fake_post(_self, url, **kwargs):
+        captured["url"] = url
+        captured["headers"] = kwargs.get("headers", {})
+        return SuccessGeminiResp()
+
+    monkeypatch.setenv("LUMEN_AI_CACHE_ENABLED", "false")
+    monkeypatch.setattr(ai_teaching_service.httpx.Client, "post", fake_post)
+    ai_teaching_service._REQUEST_TIMESTAMPS.clear()
+    cfg = AISettings(
+        provider="gemini",
+        api_key=secret_key,
+        model="gemini-2.5-flash",
+        timeout_seconds=3.0,
+        max_requests_per_minute=30,
+    )
+    out = ai_teaching_service.explain_operation_with_ai(SAMPLE_PAYLOAD, settings=cfg)
+    assert out["source"] == "ai"
+    assert out["provider"] == "gemini"
+    assert secret_key not in captured["url"]
+    assert "key=" not in captured["url"]
+    assert captured["headers"].get("x-goog-api-key") == secret_key
+
+
+def test_gemini_error_and_logs_do_not_expose_api_key(monkeypatch, caplog):
+    import httpx
+    import json
+
+    secret_key = "AIza-fake-test-secret-do-not-leak"
+
+    def fake_http_error(_self, url, **_kwargs):
+        req = httpx.Request("POST", url)
+        resp = httpx.Response(503, request=req)
+        raise httpx.HTTPStatusError("HTTP 503", request=req, response=resp)
+
+    monkeypatch.setenv("LUMEN_AI_CACHE_ENABLED", "false")
+    monkeypatch.setattr(ai_teaching_service.httpx.Client, "post", fake_http_error)
+    ai_teaching_service._REQUEST_TIMESTAMPS.clear()
+    cfg = AISettings(
+        provider="gemini",
+        api_key=secret_key,
+        model="gemini-2.5-flash",
+        timeout_seconds=2.0,
+        max_requests_per_minute=30,
+    )
+    out = ai_teaching_service.explain_operation_with_ai(SAMPLE_PAYLOAD, settings=cfg)
+    assert out["source"] == "deterministic-fallback"
+    assert secret_key not in json.dumps(out)
+    assert secret_key not in caplog.text

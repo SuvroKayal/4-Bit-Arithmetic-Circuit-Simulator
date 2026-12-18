@@ -121,7 +121,7 @@ cd backend
 python -m uvicorn app.main:app --reload
 ```
 
-> **Note:** If `backend\.venv` does not exist yet on a fresh setup, create it from the project root with `python -m venv backend\.venv` and install dependencies with `backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt`.
+> **Note:** If `backend\.venv` does not exist yet on a fresh setup, create it from the project root with `python -m venv backend\.venv` and install runtime dependencies with `backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt` (or `backend\requirements-dev.txt` to include `pytest` for development/testing).
 
 If PowerShell blocks script execution when activating the virtual environment, run this temporary session-only command and then activate again:
 
@@ -210,7 +210,11 @@ Supported environment variables (see [.env.example](.env.example)):
 - `POST /api/circuits/{circuit_id}/simulate` — Validate inputs and return outputs, intermediate steps, and stage states.
 - `GET /api/circuits/{circuit_id}/truth-table` — Complete truth table generated from the backend engine.
 - `POST /api/instructor/explain` — Generates operation explanations, hints, and follow-up questions using the configured AI provider (`LUMEN_AI_PROVIDER`) with automatic deterministic fallback.
-- `POST /api/feedback` — Accepts demo feedback into in-memory storage (non-persistent).
+- `POST /api/instructor/ask-why` — Explains the current circuit result using backend-verified simulation outputs and optional authenticated adaptive context.
+- `POST /api/feedback` & `GET /api/feedback` — Persists feedback (SQLite or Supabase) with duplicate rejection (`409`) and authenticated-only retrieval.
+- `GET /api/auth/status`, `GET /api/auth/me`, `POST /api/auth/logout` — Supabase JWT verification (`ES256`/`RS256` JWKS + `HS256`) and token revocation.
+- `POST /api/learning/sessions`, `POST /api/learning/events`, `GET /api/learning/profile`, `GET /api/learning/adaptive-context` — Student-owned adaptive learning records (requires verified JWT).
+- `POST /api/suggestions` & `GET /api/suggestions` — Student-owned pending circuit suggestion workflow (requires verified JWT).
 
 ---
 
@@ -252,16 +256,19 @@ npm run build
 
 ---
 
-## Demo Limitations
+## Current Limitations & Security Notes
 
-This is a **demo-stage** implementation:
-- No user authentication, Google OAuth, or user accounts.
-- No AI tutor, Gemini/OpenAI integration, or voice assistant.
-- No external database; feedback is stored in memory only and cleared on server restart.
-- If the FastAPI backend is offline, the frontend displays an error banner and falls back to the verified local calculation engine so learning is not blocked.
+- **Supabase Credentials Optional for Local Dev:** Backend JWT verification (`ES256`/`RS256` JWKS + `HS256`), student learning records, and circuit suggestions are implemented, while live Google OAuth sign-in requires configuring Supabase project credentials (see [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md)).
+- **Local SQLite Persistence Default:** Feedback, rate limits, AI cache, learning records, and suggestions persist locally in SQLite (WAL mode) across restarts; multi-host production deployments should configure Supabase (`LUMEN_FEEDBACK_STORAGE=supabase`).
+- **Offline Simulation Fallback:** If the FastAPI backend is offline or returns `5xx`, the frontend displays a notice and falls back to the verified local calculation engine (`src/circuitEngine.js`).
 
 ---
 
-## Roadmap & Contributions
+## Documentation Index & Roadmap
 
-See [docs/development-roadmap.md](docs/development-roadmap.md) for planned future integrations (AI tutor, authentication, database persistence, custom circuit builder). Contributions should preserve deterministic engine accuracy, keep frontend/backend contracts synchronized, and include automated tests.
+- [docs/architecture.md](docs/architecture.md) — System, security, caching, and persistence architecture.
+- [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) — Manual Supabase project, RLS migrations (`001`–`004`), and Google OAuth setup.
+- [docs/CODEBASE_AUDIT.md](docs/CODEBASE_AUDIT.md) — 22-item codebase audit and verification status.
+- [docs/development-roadmap.md](docs/development-roadmap.md) — Completed stages and remaining backlog.
+
+Contributions should preserve deterministic engine accuracy, keep frontend/backend contracts synchronized, and include automated tests.

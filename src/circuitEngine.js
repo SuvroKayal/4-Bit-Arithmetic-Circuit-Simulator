@@ -279,10 +279,12 @@ export function truthTableFor(id) {
     );
   if (id === 'arithmetic-unit')
     return fourBitRange.flatMap((a) =>
-      ['add', 'sub', 'inc', 'dec'].map((operation) => {
-        const input = { a, b: 0, operation };
-        return { input, output: engineMap[id](input).outputs };
-      })
+      fourBitRange.flatMap((b) =>
+        ['add', 'sub', 'inc', 'dec'].map((operation) => {
+          const input = { a, b, operation };
+          return { input, output: engineMap[id](input).outputs };
+        })
+      )
     );
   return [];
 }

@@ -1,0 +1,109 @@
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Reading-First Typography & Measure Tokens (Stage 19) */
+  --text-page-title: clamp(34px, 3.4vw, 40px);
+  --text-section-title: clamp(26px, 2.4vw, 30px);
+  --text-subheading: clamp(22px, 1.9vw, 24px);
+  --text-card-title: clamp(19px, 1.5vw, 21px);
+  --text-body: 18px;
+  --text-explanation: 18.5px;
+  --text-supporting: 15.5px;
+  --text-meta: 14px;
+  --text-button: 15.5px;
+  --leading-reading: 1.72;
+  --measure-reading: 70ch;
+  --space-reading: 1.2rem;
+
+  /* Light theme (Deep Midnight Teal #0B3048 bg + Soft Pearl #F2F0E9 fg + Lime #B9F12F accent) */
+  --bg-primary: #0B3048;
+  --bg-secondary: #174969;
+  --bg-surface: #113C58;
+  --bg-structural: #072235;
+  --text-primary: #F2F0E9;
+  --text-secondary: #D4D1C7;
+  --text-muted: #A9B8C2;
+  --accent: #B9F12F;
+  --accent-ink: #0B3048;
+  --accent-border: #B9F12F;
+  --accent-glow: rgba(185, 241, 47, 0.55);
+  --error: #FF8596;
+  --border: rgba(242, 240, 233, 0.18);
+  --border-strong: #F2F0E9;
+  --navigation-bg: #072235;
+  --navigation-surface: #113C58;
+  --navigation-text: #F2F0E9;
+  --navigation-muted: rgba(242, 240, 233, 0.74);
+  --navigation-border: rgba(242, 240, 233, 0.16);
+  --button-primary-bg: #B9F12F;
+  --button-primary-text: #0B3048;
+  --button-primary-border: #B9F12F;
+
+  /* Legacy & diagram aliases mapped to Light semantic tokens */
+  --lime: var(--accent);
+  --black: var(--accent-ink);
+  --warm: var(--text-primary);
+  --canvas: var(--bg-primary);
+  --panel: var(--bg-surface);
+  --panel-alt: var(--bg-secondary);
+  --ink: var(--text-primary);
+  --muted: var(--text-secondary);
+  --faint: var(--text-muted);
+  --line: var(--border);
+  --diagram-bg: #08263A;
+  --diagram-grid: rgba(242, 240, 233, 0.08);
+  --wire-idle: #496D85;
+  --wire-active: var(--accent);
+  --gate-fill: var(--bg-surface);
+  --gate-stroke: var(--text-primary);
+  --shadow: 0 18px 44px rgba(4, 18, 28, 0.45);
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+:root[data-theme="dark"] {
+  /* Dark theme (Preserved: Jet Black #080808 + Warm Light Grey #D6D2CB + Electric Lime #D9FF36) */
+  --bg-primary: #080808;
+  --bg-secondary: #181816;
+  --bg-surface: #111110;
+  --bg-structural: #111110;
+  --text-primary: #D6D2CB;
+  --text-secondary: #9D9A93;
+  --text-muted: #8C8982;
+  --accent: #D9FF36;
+  --accent-ink: #080808;
+  --accent-border: #D9FF36;
+  --accent-glow: rgba(217, 255, 54, 0.5);
+  --error: #FF7A8C;
+  --border: #272724;
+  --border-strong: #D6D2CB;
+  --navigation-bg: #111110;
+  --navigation-surface: #181816;
+  --navigation-text: #D6D2CB;
+  --navigation-muted: #9D9A93;
+  --navigation-border: #272724;
+  --button-primary-bg: #D9FF36;
+  --button-primary-text: #080808;
+  --button-primary-border: #D9FF36;
+
+  /* Legacy & diagram aliases mapped to Dark semantic tokens */
+  --lime: var(--accent);
+  --black: var(--accent-ink);
+  --warm: var(--text-primary);
+  --canvas: var(--bg-primary);
+  --panel: var(--bg-surface);
+  --panel-alt: var(--bg-secondary);
+  --ink: var(--text-primary);
+  --muted: var(--text-secondary);
+  --faint: var(--text-muted);
+  --line: var(--border);
+  --diagram-bg: #0A0A09;
+  --diagram-grid: rgba(214, 210, 203, 0.06);
+  --wire-idle: #474642;
+  --wire-active: var(--accent);
+  --gate-fill: #151513;
+  --gate-stroke: var(--text-primary);
+  --shadow: 0 20px 55px rgba(0, 0, 0, 0.55);
+}

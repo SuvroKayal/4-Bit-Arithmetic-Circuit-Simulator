@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { truthTableFor } from '../../circuitEngine';
-import { fetchTruthTableApi } from '../../services/api';
+import { fetchTruthTableApi, isFallbackEligibleError } from '../../services/api';
 
 export default function TruthTable({ circuit, currentInputs, onSelectRow }) {
   const [rows, setRows] = useState([]);
@@ -29,7 +29,7 @@ export default function TruthTable({ circuit, currentInputs, onSelectRow }) {
       .catch((err) => {
         if (controller.signal.aborted || err.name === 'AbortError') return;
         setLoading(false);
-        if (err.status) {
+        if (!isFallbackEligibleError(err)) {
           setError(err.message);
           setRows([]);
           setSource(null);

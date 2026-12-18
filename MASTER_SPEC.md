@@ -20,9 +20,10 @@ LUMEN is an interactive engineering education platform focused on Computer Organ
 - Light, Dark, and System color themes persisted in `localStorage`.
 - Automated backend (`pytest`) and frontend (`vitest`, `node --test`) test suites.
 
-### Explicitly Excluded (Future Scope)
-- Real user authentication, Google OAuth, or production accounts.
-- External databases or persistent server-side progress storage.
+### Explicitly Excluded from Current Demo Release (Targeted in Adaptive AI Roadmap)
+- Student authentication and persistent server-side accounts (planned in Adaptive AI Phase 2).
+- PostgreSQL persistence for learning records (planned in Adaptive AI Phase 1).
+- Teacher/admin inspection dashboards (explicitly excluded from the initial Adaptive AI release; student-only inspection).
 - Payment gateways or community-contributed circuits.
 
 ---
@@ -94,3 +95,45 @@ LUMEN is an interactive engineering education platform focused on Computer Organ
 - Backend API endpoints respond with validated JSON and proper HTTP status codes (`200`, `201`, `404`, `422`, `500`).
 - Vitest + React Testing Library tests pass.
 - `vite build` succeeds without errors.
+
+---
+
+## 9. Adaptive AI & Persistence Architecture (Confirmed Decisions)
+
+Detailed gap analysis, relational schema design, and existing-file mappings are documented in [docs/ADAPTIVE_AI_AUDIT.md](docs/ADAPTIVE_AI_AUDIT.md).
+
+### 9.1 Student Data Storage
+- **Authoritative Database:** PostgreSQL integrated via **SQLAlchemy 2.x** and **Alembic** migrations.
+- `localStorage` (`src/utils/progressStore.js`) is **not** an authoritative store for student learning records; it serves only as a non-authoritative offline/unauthenticated cache.
+
+### 9.2 Authentication & Student-Only Inspection Permissions
+- **Authentication:** Email/password with Argon2id hashing and **HttpOnly, SameSite=Lax** session cookies backed by a `student_sessions` table (`allow_credentials=True` on explicit CORS origins in `backend/app/main.py`).
+- **Permissions:** Student-only inspection in the initial release. Every student can access only their own records; no cross-student inspection and no teacher/admin dashboard.
+- **Authorization:** Enforced strictly on the backend (`get_current_student` dependency); frontend-supplied student IDs are never trusted.
+
+### 9.3 Student Intelligence Profile (Relational Schema)
+PostgreSQL persists `students`, `student_sessions`, `learning_sessions`, `circuit_activities`, `challenge_attempts` (correct/incorrect answers and hint usage), `concept_mastery`, `misconception_records`, `mastery_snapshots` (progress over time), and `learning_recommendations` with foreign keys, `ON DELETE CASCADE`, `CHECK` constraints, and student-scoped indexes.
+
+### 9.4 Honest AI Mentor
+- **Deterministic Backend Authority:** Python services calculate all correctness, mastery scores, and misconception evidence. The AI never invents mastery scores or progress.
+- **Pedagogical Contract:** `GeminiTeachingProvider` (preserving the existing `AITeachingProvider` and `DeterministicFallbackProvider` abstraction in `backend/app/services/ai_teaching_service.py`) must clearly identify incorrect answers, explain why using verified gate/signal values, avoid automatic agreement or generic praise, distinguish verified mistakes from uncertain diagnoses, cite recurring misconception evidence, and motivate using measurable backend-verified improvement.
+
+### 9.5 Privacy & Data Management
+- Strict `student_id` record isolation and secure session revocation.
+- Minimal, PII-free context sharing with external AI providers (`GeminiTeachingProvider` / `OpenAITeachingProvider`).
+- Self-service student data export (`GET /api/students/me/export`) and deletion (`DELETE /api/students/me`).
+- Pre-migration PostgreSQL backups (`pg_dump`) and tested Alembic `upgrade`/`downgrade` scripts.
+
+### 9.6 Phased Implementation Roadmap
+1. **Phase 1 — Database Foundation:** PostgreSQL + SQLAlchemy 2.x + Alembic initial schema.
+2. **Phase 2 — Student Authentication & Ownership:** Auth endpoints, HttpOnly cookie sessions, `get_current_student`, and frontend Auth UI.
+3. **Phase 3 — Learning Event Collector & Profile Persistence:** Persist sessions, circuit activities, challenge attempts, and hints.
+4. **Phase 4 — Deterministic Mastery & Misconception Engine:** Compute mastery scores, `mastery_snapshots`, misconceptions anchored to `operation_mapping.py`, and recommendations.
+5. **Phase 5 — Honest AI Mentor & Adaptive Teaching:** Extend `AITeachingProvider` and `instructorOrchestrator.js` with honest diagnosis and adaptive guidance.
+6. **Phase 6 — My Learning Intelligence Dashboard & Privacy:** Student-only `/app/dashboard` view plus data export and deletion endpoints.
+
+### 9.7 Landing Page, Entry Flow & Theme Palettes
+- **Minimal Landing Page (`/`):** Dashboard-style entry point featuring only the LUMEN identity, concise platform description, and a prominent `Enter LUMEN` CTA. No interactive circuit simulators, explanatory circuit demonstrations, lengthy theory, or redundant marketing sections on `/`; the dashboard, Circuit Library, and Instructor live inside `/app/*`.
+- **`Enter LUMEN` Entry Flow:** Navigates to `/app`, routing authenticated students to `/app/dashboard` (and `/app/circuits` / `/app/circuit/:circuitId`) and unauthenticated users to sign in once Phase 2/6 are implemented.
+- **Confirmed Light Theme Palette (`:root`):** Soft Pearl (`#F2F0E9`) primary background, Deep Midnight Teal (`#0B3048`) primary dark surfaces, text, and structural elements, and Lime (`#B9F12F`) primary accent used sparingly for highlights and key actions.
+- **Preserved Dark Theme Palette (`:root[data-theme="dark"]`):** Jet Black (`#080808`), Warm Light Grey (`#D6D2CB`), and Electric Lime (`#D9FF36`). Semantic CSS tokens (`--accent`, `--accent-ink`, `--accent-border`) must be used across components so both themes remain consistent.

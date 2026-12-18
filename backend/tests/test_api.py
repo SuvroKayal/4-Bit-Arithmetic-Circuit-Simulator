@@ -114,7 +114,10 @@ def test_truth_table_endpoint():
     assert body["count"] == 512
 
 
-def test_feedback_endpoint():
+def test_feedback_endpoint(monkeypatch, tmp_path):
+    monkeypatch.setenv("LUMEN_FEEDBACK_STORAGE", "sqlite")
+    monkeypatch.setenv("LUMEN_FEEDBACK_DB_PATH", str(tmp_path / "api_feedback.db"))
+
     res = client.post(
         "/api/feedback",
         json={
@@ -126,10 +129,25 @@ def test_feedback_endpoint():
     assert res.status_code == 201
     body = res.json()
     assert body["status"] == "accepted"
-    assert body["persisted"] is False
+    assert body["persisted"] is True
 
     invalid = client.post(
         "/api/feedback",
         json={"category": "Bug Report", "subject": "", "message": "Empty subject"},
     )
     assert invalid.status_code == 422
+
+
+def test_cors_origins_from_env_and_wildcard_rejection(monkeypatch):
+    from app.core.config import get_cors_origins
+    from app.main import create_app
+
+    monkeypatch.setenv("LUMEN_CORS_ORIGINS", "https://lumen.example.com/, *, http://localhost:3000")
+    assert get_cors_origins() == ["https://lumen.example.com", "http://localhost:3000"]
+
+    env_client = TestClient(create_app())
+    allowed = env_client.get("/api/health", headers={"Origin": "https://lumen.example.com"})
+    assert allowed.headers.get("access-control-allow-origin") == "https://lumen.example.com"
+
+    disallowed = env_client.get("/api/health", headers={"Origin": "https://evil.example.com"})
+    assert "access-control-allow-origin" not in disallowed.headers

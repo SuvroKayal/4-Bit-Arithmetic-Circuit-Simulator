@@ -18,8 +18,13 @@ export default function ThemeToggle() {
 
   useEffect(() => {
     const apply = () => {
-      document.documentElement.dataset.theme = resolveTheme(mode);
+      const resolved = resolveTheme(mode);
+      document.documentElement.dataset.theme = resolved;
       document.documentElement.dataset.themeMode = mode;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) {
+        meta.setAttribute('content', resolved === 'dark' ? '#080808' : '#0B3048');
+      }
     };
     apply();
     localStorage.setItem('lumen-theme', mode);

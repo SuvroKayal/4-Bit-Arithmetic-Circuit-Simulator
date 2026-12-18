@@ -117,8 +117,9 @@ describe('LUMEN Platform — Phase B', () => {
   });
 
   it('renders public routes, redirects legacy routes, and renders 404', () => {
-    renderAt('/');
-    expect(screen.getByRole('heading', { name: /Understand the logic\./i })).toBeInTheDocument();
+    const { container } = renderAt('/');
+    expect(screen.getByRole('heading', { name: /Understand\. Explore\. Master\./i })).toBeInTheDocument();
+    expect(container.querySelector('.circuit-svg')).toBeNull();
 
     renderAt('/about');
     expect(screen.getByText(/Engineering intuition/i)).toBeInTheDocument();

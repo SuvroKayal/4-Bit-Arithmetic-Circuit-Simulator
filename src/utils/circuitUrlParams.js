@@ -113,3 +113,14 @@ export function buildCircuitSearchParams(circuitId, inputs) {
   }
   return params;
 }
+
+export function buildCircuitShareUrl(
+  circuitId,
+  inputs,
+  origin = typeof window !== 'undefined' ? window.location.origin : ''
+) {
+  const params = buildCircuitSearchParams(circuitId, inputs);
+  const query = params.toString();
+  const base = `${origin}/app/circuit/${encodeURIComponent(circuitId)}`;
+  return query ? `${base}?${query}` : base;
+}

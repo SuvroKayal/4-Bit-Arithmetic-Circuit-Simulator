@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
+  BookOpenCheck,
   CircuitBoard,
   Globe2,
   Menu,
@@ -14,6 +15,22 @@ import ThemeToggle from '../components/common/ThemeToggle';
 
 export default function WorkspaceLayout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [readingMode, setReadingMode] = useState(() => {
+    try {
+      return localStorage.getItem('lumen-reading-mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('lumen-reading-mode', String(readingMode));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [readingMode]);
+
   const items = [
     { label: 'Circuit Library', to: '/app/circuits', icon: CircuitBoard },
     { label: 'Feedback & Suggestions', to: '/app/feedback', icon: Send },
@@ -21,7 +38,7 @@ export default function WorkspaceLayout({ children }) {
   ];
 
   return (
-    <div className="workspace-shell">
+    <div className="workspace-shell" data-reading-mode={readingMode ? 'true' : 'false'}>
       <aside className={['workspace-sidebar', mobileOpen && 'mobile-open'].filter(Boolean).join(' ')}>
         <div className="workspace-brand">
           <Logo compact />
@@ -72,6 +89,17 @@ export default function WorkspaceLayout({ children }) {
             <span>Digital Electronics Lab</span>
           </div>
           <div className="workspace-actions">
+            <button
+              type="button"
+              className={`theme-button reading-mode-btn ${readingMode ? 'is-active' : ''}`}
+              onClick={() => setReadingMode((v) => !v)}
+              aria-pressed={readingMode}
+              aria-label="Toggle distraction-free reading mode"
+              title="Toggle distraction-free reading mode"
+            >
+              <BookOpenCheck size={16} />
+              <span>{readingMode ? 'Reading' : 'Focus'}</span>
+            </button>
             <ThemeToggle />
             <Link to="/" aria-label="Back to public site">
               <Globe2 size={18} />

@@ -45,8 +45,17 @@ function PublicHeader() {
 }
 
 function Footer() {
+  const wavePattern = [0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0];
   return (
     <footer className="footer">
+      <div className="pixel-wave-strip" aria-hidden="true">
+        {wavePattern.map((active, idx) => (
+          <span
+            key={idx}
+            className={`pixel-wave-cell ${active ? 'is-accent' : ''}`}
+          />
+        ))}
+      </div>
       <div className="shell footer-grid">
         <div>
           <Logo />

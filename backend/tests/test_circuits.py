@@ -132,4 +132,24 @@ def test_arithmetic_unit_operations_and_twos_complement_subtraction():
         assert dec_res["outputs"]["result"] == (a + 15) & 15
         assert dec_res["outputs"]["flag"] == (1 if a == 0 else 0)
 
-    assert len(truth_table_arithmetic_unit()) == 64
+    rows = truth_table_arithmetic_unit()
+    assert len(rows) == 1024
+    seen = set()
+    for row in rows:
+        inp = row["input"]
+        out = row["output"]
+        a, b, op = inp["a"], inp["b"], inp["operation"]
+        seen.add((a, b, op))
+        if op == "add":
+            assert out["result"] == (a + b) & 15
+            assert out["flag"] == (1 if a + b > 15 else 0)
+        elif op == "sub":
+            assert out["result"] == (a - b) & 15
+            assert out["flag"] == (1 if a < b else 0)
+        elif op == "inc":
+            assert out["result"] == (a + 1) & 15
+            assert out["flag"] == (1 if a == 15 else 0)
+        else:
+            assert out["result"] == (a - 1) & 15
+            assert out["flag"] == (1 if a == 0 else 0)
+    assert len(seen) == 1024

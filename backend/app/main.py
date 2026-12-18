@@ -2,7 +2,9 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import circuits, feedback, health, instructor
+from app.api.routes import auth, circuits, feedback, health, instructor, learning, suggestions
+from app.core.config import get_cors_origins
+from app.core.monitoring import capture_backend_exception
 
 
 def create_app() -> FastAPI:
@@ -14,29 +16,28 @@ def create_app() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            "http://localhost:3000",
-            "http://127.0.0.1:3000",
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-        ],
+        allow_origins=get_cors_origins(),
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Content-Type"],
     )
 
     @app.exception_handler(Exception)
-    async def unhandled_exception_handler(_request: Request, _exc: Exception) -> JSONResponse:
-        # Never leak stack traces or internal details to clients.
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        # Capture unexpected exceptions when monitoring is configured; never leak stack traces.
+        capture_backend_exception(exc, request=request)
         return JSONResponse(
             status_code=500,
             content={"detail": "An unexpected internal error occurred."},
         )
 
     app.include_router(health.router, prefix="/api")
+    app.include_router(auth.router, prefix="/api")
     app.include_router(circuits.router, prefix="/api")
     app.include_router(feedback.router, prefix="/api")
     app.include_router(instructor.router, prefix="/api")
+    app.include_router(learning.router, prefix="/api")
+    app.include_router(suggestions.router, prefix="/api")
 
     return app
 

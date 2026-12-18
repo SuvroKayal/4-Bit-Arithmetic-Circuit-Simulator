@@ -1,3 +1,5 @@
+import { getActiveSession } from './supabaseAuth';
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 export class ApiError extends Error {
@@ -7,6 +9,12 @@ export class ApiError extends Error {
     this.status = status;
     this.details = details;
   }
+}
+
+export function isFallbackEligibleError(err) {
+  if (!err || err.name === 'AbortError') return false;
+  if (!err.status) return true;
+  return err.status >= 500;
 }
 
 export function validateCircuitInputs(circuitId, inputs) {
@@ -52,8 +60,10 @@ export function validateCircuitInputs(circuitId, inputs) {
 }
 
 async function request(path, options = {}) {
+  const session = getActiveSession();
+  const authHeaders = session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {};
   const response = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    headers: { 'Content-Type': 'application/json', ...authHeaders, ...(options.headers || {}) },
     ...options,
   });
 
@@ -123,6 +133,14 @@ export async function submitFeedbackApi(payload, signal) {
 
 export async function explainOperationApi(payload, signal) {
   return request('/instructor/explain', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
+export async function askWhyApi(payload, signal) {
+  return request('/instructor/ask-why', {
     method: 'POST',
     body: JSON.stringify(payload),
     signal,

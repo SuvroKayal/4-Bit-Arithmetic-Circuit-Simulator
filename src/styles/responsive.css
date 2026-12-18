@@ -1,0 +1,87 @@
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+@media (max-width: 1120px) {
+  .simulator-layout, .simulator-lab-grid { grid-template-columns: 1fr; }
+  .capabilities-grid { grid-template-columns: 1fr 1fr; }
+  .process-grid { grid-template-columns: 1fr 1fr; }
+  .dashboard-overview-grid { grid-template-columns: repeat(2, 1fr); }
+  .dashboard-panels-grid { grid-template-columns: 1fr; }
+  .simulator-aside { display: grid; grid-template-columns: 1fr 1fr; }
+  .table-card { grid-column: span 2; }
+}
+@media (max-width: 1000px) {
+  .category-preview-grid { grid-template-columns: repeat(2, 1fr); }
+  .public-nav { gap: 14px; margin-right: 10px; }
+  .header-actions .button { display: none; }
+  .hero { grid-template-columns: 1fr; gap: 30px; padding-top: 56px; }
+  .landing-hero { grid-template-columns: 1fr; gap: 34px; padding-block: 48px; }
+  .dashboard-welcome { flex-direction: column; align-items: flex-start; padding: 22px; }
+  .workspace-sidebar { width: 210px; }
+  .workspace-section .dashboard-circuits { grid-template-columns: repeat(2, 1fr); }
+  .workspace-title-row h1 { font-size: 40px; }
+  .feedback-layout { gap: 35px; }
+}
+@media (max-width: 900px) {
+  .predict-result-strip, .step-signals-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .category-preview-grid { grid-template-columns: 1fr; }
+  .shell { width: min(100% - 32px, 1220px); }
+  .public-header { height: 64px; }
+  .public-nav { display: none; position: absolute; left: 16px; right: 16px; top: 61px; flex-direction: column; align-items: stretch; background: var(--navigation-bg); border: 1px solid var(--navigation-border); padding: 12px; box-shadow: var(--shadow); border-radius: 3px; }
+  .public-nav.is-open { display: flex; }
+  .public-nav a { padding: 10px; }
+  .mobile-menu { display: block; }
+  .theme-button span { display: none; }
+  .hero { padding-top: 44px; padding-bottom: 52px; }
+  .hero h1 { font-size: clamp(34px, 9.5vw, 52px); }
+  .workspace-shell { overflow-x: clip; }
+  .proof-inner { display: block; padding-block: 16px; }
+  .proof-items { margin-top: 12px; gap: 12px; flex-wrap: wrap; }
+  .section { padding-block: 64px; }
+  .feature-grid, .library-grid, .explore-grid, .library-full-grid, .capabilities-grid, .process-grid, .dashboard-overview-grid { grid-template-columns: 1fr; }
+  .featured-card { grid-column: auto; }
+  .cta-inner { padding-block: 48px; display: block; }
+  .cta-inner .button { margin-top: 22px; }
+  .footer-grid { grid-template-columns: 1fr 1fr; }
+  .footer-grid > div:first-child { grid-column: span 2; }
+  .footer-bottom { display: block; line-height: 2; }
+  .editorial-hero { padding-top: 60px; padding-bottom: 44px; }
+  .editorial-row { grid-template-columns: 35px 1fr; gap: 10px 16px; }
+  .editorial-row p { grid-column: 2; }
+  .page-intro { display: block; padding-bottom: 36px; }
+  .page-intro h1 { font-size: 48px; }
+  .workspace-sidebar { position: fixed; top: 0; bottom: 0; left: -240px; transition: left 0.25s; width: 235px; box-shadow: var(--shadow); }
+  .workspace-sidebar.mobile-open { left: 0; }
+  .sidebar-close { display: block; }
+  .workspace-menu { display: block; }
+  .workspace-topbar { padding: 0 16px; }
+  .workspace-content { padding: 32px 16px 54px; }
+  .workspace-welcome { display: block; margin-bottom: 32px; }
+  .welcome-orb { display: none; }
+  .workspace-grid, .result-grid, .simulator-aside { grid-template-columns: 1fr; }
+  .table-card { grid-column: auto; }
+  .library-tools { display: block; }
+  .filter-tabs { overflow: auto; margin-top: 10px; }
+  .feedback-layout { grid-template-columns: 1fr; }
+  .feedback-icon { display: none; }
+  .simulator-page { padding: 20px 12px 48px; }
+  .simulator-heading { display: block; }
+  .simulator-nav { margin-top: 16px; }
+  .instructor-entry-bar { flex-wrap: wrap; gap: 12px; }
+  .instructor-entry-actions { flex-wrap: wrap; }
+  .lab-tabs { flex-wrap: wrap; }
+  .diagram-label { flex-wrap: wrap; gap: 6px; }
+  .mobile-menu,
+  .workspace-menu,
+  .simulator-nav button,
+  .number-input button,
+  .binary-input-wrap button { min-height: 40px; min-width: 40px; }
+}
+@media (max-width: 420px) {
+  .simulator-page { padding: 16px 10px 40px; }
+  .predict-card, .result-strip-card, .step-learning-panel, .simulator-tabs-section, .sim-panel { padding: 14px; }
+  .predict-field input { width: 96px; }
+  .diagram-viewport { padding: 10px; }
+}
