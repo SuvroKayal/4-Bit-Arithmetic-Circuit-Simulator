@@ -1,0 +1,130 @@
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+
+export class ApiError extends Error {
+  constructor(message, status = 0, details = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.details = details;
+  }
+}
+
+export function validateCircuitInputs(circuitId, inputs) {
+  if (!inputs || typeof inputs !== 'object') {
+    return 'Inputs must be provided as an object.';
+  }
+
+  const isBit = (v) => v === 0 || v === 1;
+  const isNibble = (v) => Number.isInteger(v) && v >= 0 && v <= 15;
+
+  switch (circuitId) {
+    case 'mux-4to1':
+      for (const k of ['d0', 'd1', 'd2', 'd3', 's0', 's1']) {
+        if (!isBit(inputs[k])) return `Input ${k.toUpperCase()} must be 0 or 1.`;
+      }
+      return null;
+    case 'full-adder':
+      for (const k of ['a', 'b', 'cin']) {
+        if (!isBit(inputs[k])) return `Input ${k} must be 0 or 1.`;
+      }
+      return null;
+    case 'adder-4bit':
+      if (!isNibble(inputs.a) || !isNibble(inputs.b)) return 'Inputs A and B must be integers between 0 and 15.';
+      if (!isBit(inputs.cin)) return 'Input Cin must be 0 or 1.';
+      return null;
+    case 'full-subtractor':
+      for (const k of ['a', 'b', 'bin']) {
+        if (!isBit(inputs[k])) return `Input ${k} must be 0 or 1.`;
+      }
+      return null;
+    case 'subtractor-4bit':
+      if (!isNibble(inputs.a) || !isNibble(inputs.b)) return 'Inputs A and B must be integers between 0 and 15.';
+      return null;
+    case 'arithmetic-unit':
+      if (!isNibble(inputs.a) || !isNibble(inputs.b)) return 'Inputs A and B must be integers between 0 and 15.';
+      if (!['add', 'sub', 'inc', 'dec'].includes(inputs.operation)) {
+        return 'Operation must be one of add, sub, inc, or dec.';
+      }
+      return null;
+    default:
+      return `Unknown circuit '${circuitId}'.`;
+  }
+}
+
+async function request(path, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    ...options,
+  });
+
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    const detailMessage =
+      typeof payload?.detail === 'string'
+        ? payload.detail
+        : payload?.detail?.message || `Request failed with status ${response.status}.`;
+    throw new ApiError(detailMessage, response.status, payload?.detail || null);
+  }
+
+  return payload;
+}
+
+export async function checkHealth(signal) {
+  return request('/health', { method: 'GET', signal });
+}
+
+export async function fetchCircuits(signal) {
+  return request('/circuits', { method: 'GET', signal });
+}
+
+export async function fetchCircuitDetail(circuitId, signal) {
+  return request(`/circuits/${encodeURIComponent(circuitId)}`, { method: 'GET', signal });
+}
+
+export async function simulateCircuitApi(circuitId, inputs, signal) {
+  const validationError = validateCircuitInputs(circuitId, inputs);
+  if (validationError) {
+    throw new ApiError(validationError, 422);
+  }
+  return request(`/circuits/${encodeURIComponent(circuitId)}/simulate`, {
+    method: 'POST',
+    body: JSON.stringify({ inputs }),
+    signal,
+  });
+}
+
+export async function fetchTruthTableApi(circuitId, signal) {
+  return request(`/circuits/${encodeURIComponent(circuitId)}/truth-table`, {
+    method: 'GET',
+    signal,
+  });
+}
+
+export async function submitFeedbackApi(payload, signal) {
+  if (!payload?.subject?.trim() || !payload?.message?.trim()) {
+    throw new ApiError('Subject and message are required.', 422);
+  }
+  return request('/feedback', {
+    method: 'POST',
+    body: JSON.stringify({
+      category: payload.category || 'General Feedback',
+      subject: payload.subject.trim(),
+      message: payload.message.trim(),
+    }),
+    signal,
+  });
+}
+
+export async function explainOperationApi(payload, signal) {
+  return request('/instructor/explain', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
