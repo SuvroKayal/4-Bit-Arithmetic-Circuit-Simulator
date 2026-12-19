@@ -3,8 +3,15 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CircuitPage from '../pages/circuits/CircuitPage';
 import * as api from '../services/api';
+import { segmentTextForSpeech } from '../utils/voiceEngine';
 
 describe('Stage 20 — Expressive TTS Playback Preparation', () => {
+  it('segments long answers cleanly along sentence boundaries without truncating', () => {
+    const text = 'First sentence explains XOR. Second sentence explains AND. Third sentence explains Carry.';
+    const segments = segmentTextForSpeech(text, 45);
+    expect(segments.length).toBeGreaterThan(1);
+    expect(segments.join(' ')).toBe(text);
+  });
   beforeEach(() => {
     vi.restoreAllMocks();
     window.speechSynthesis = {

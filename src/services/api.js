@@ -155,9 +155,6 @@ export async function speakTextApi(payload, signal) {
     headers: { 'Content-Type': 'application/json', ...authHeaders },
     body: JSON.stringify({
       text: payload?.text || '',
-      language: payload?.language || 'en',
-      voice: payload?.voice || 'configured_voice',
-      style: payload?.style || 'warm_teacher',
     }),
     signal,
   });

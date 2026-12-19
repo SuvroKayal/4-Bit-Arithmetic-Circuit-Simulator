@@ -28,13 +28,7 @@ def _enforce_voice_auth(request: Request) -> None:
 def speak_text(payload: SpeakRequest):
     cfg = get_tts_settings()
     try:
-        result = synthesize_speech(
-            payload.text,
-            language=payload.language,
-            voice=payload.voice,
-            style=payload.style,
-            settings=cfg,
-        )
+        result = synthesize_speech(payload.text, settings=cfg)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except TTSTimeoutError as exc:

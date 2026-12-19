@@ -300,41 +300,73 @@ def get_monitoring_settings() -> MonitoringSettings:
     )
 
 
+DEFAULT_TTS_VOICE_DESCRIPTION = (
+    "A professional and expressive English-speaking teacher. Clear pronunciation, "
+    "warm natural voice, calm confidence, and conversational delivery. Use natural "
+    "pauses when explaining technical concepts. Emphasize important technical terms "
+    "without sounding robotic."
+)
+
+
 @dataclass(frozen=True)
 class TTSSettings:
     enabled: bool
     provider: str
-    service_url: str
-    service_token: str
-    timeout_seconds: float
+    space_id: str
+    api_name: str
+    language: str
+    voice_description: str
     max_text_length: int
+    timeout_seconds: float
+    hf_token: str
     require_auth: bool
+    cache_max_entries: int
 
 
 def get_tts_settings() -> TTSSettings:
     load_backend_env()
-    enabled_raw = (os.getenv("LUMEN_TTS_ENABLED") or os.getenv("TTS_ENABLED") or "false").strip().lower()
+    enabled_raw = (os.getenv("TTS_ENABLED") or os.getenv("LUMEN_TTS_ENABLED") or "false").strip().lower()
     enabled = enabled_raw in ("1", "true", "yes", "on")
-    provider = (os.getenv("LUMEN_TTS_PROVIDER") or os.getenv("TTS_PROVIDER") or "qwen3").strip().lower()
-    service_url = (os.getenv("LUMEN_TTS_SERVICE_URL") or os.getenv("TTS_SERVICE_URL") or "").strip()
-    service_token = (os.getenv("LUMEN_TTS_SERVICE_TOKEN") or os.getenv("TTS_SERVICE_TOKEN") or "").strip()
+    provider = (os.getenv("TTS_PROVIDER") or os.getenv("LUMEN_TTS_PROVIDER") or "qwen3").strip().lower()
+    space_id = (os.getenv("TTS_SPACE_ID") or os.getenv("LUMEN_TTS_SPACE_ID") or "Qwen/Qwen3-TTS").strip()
+    api_name = (os.getenv("TTS_API_NAME") or os.getenv("LUMEN_TTS_API_NAME") or "/generate_voice_design").strip()
+    language = (os.getenv("TTS_LANGUAGE") or os.getenv("LUMEN_TTS_LANGUAGE") or "English").strip() or "English"
+    voice_description = (
+        os.getenv("TTS_VOICE_DESCRIPTION")
+        or os.getenv("LUMEN_TTS_VOICE_DESCRIPTION")
+        or DEFAULT_TTS_VOICE_DESCRIPTION
+    ).strip() or DEFAULT_TTS_VOICE_DESCRIPTION
+    hf_token = (
+        os.getenv("TTS_HF_TOKEN")
+        or os.getenv("LUMEN_TTS_SERVICE_TOKEN")
+        or os.getenv("TTS_SERVICE_TOKEN")
+        or ""
+    ).strip()
     try:
-        timeout = max(1.0, min(30.0, float(os.getenv("LUMEN_TTS_TIMEOUT_SECONDS", "12.0"))))
+        timeout = max(5.0, min(120.0, float(os.getenv("TTS_TIMEOUT") or os.getenv("LUMEN_TTS_TIMEOUT_SECONDS") or "90.0")))
     except ValueError:
-        timeout = 12.0
+        timeout = 90.0
     try:
-        max_len = max(100, min(4000, int(os.getenv("LUMEN_TTS_MAX_TEXT_LENGTH", "1200"))))
+        max_len = max(100, min(4000, int(os.getenv("TTS_MAX_TEXT_LENGTH") or os.getenv("LUMEN_TTS_MAX_TEXT_LENGTH") or "1200")))
     except ValueError:
         max_len = 1200
+    try:
+        cache_max = max(0, min(100, int(os.getenv("TTS_CACHE_MAX_ENTRIES") or "32")))
+    except ValueError:
+        cache_max = 32
     require_auth_raw = os.getenv("LUMEN_TTS_REQUIRE_AUTH", "false").strip().lower()
     require_auth = require_auth_raw in ("1", "true", "yes", "on")
 
     return TTSSettings(
         enabled=enabled,
         provider=provider,
-        service_url=service_url,
-        service_token=service_token,
-        timeout_seconds=timeout,
+        space_id=space_id,
+        api_name=api_name,
+        language=language,
+        voice_description=voice_description,
         max_text_length=max_len,
+        timeout_seconds=timeout,
+        hf_token=hf_token,
         require_auth=require_auth,
+        cache_max_entries=cache_max,
     )

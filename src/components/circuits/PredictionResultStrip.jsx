@@ -9,6 +9,7 @@ import {
   playAudioBlob,
   resumeAudio,
   resumeSpeech,
+  segmentTextForSpeech,
   speakText,
   startSpeechRecognition,
   stopAudio,
@@ -191,40 +192,40 @@ export default function PredictionResultStrip({
   };
 
   const handleListen = async () => {
-    if (!askWhyResult?.explanation) return;
+    if (!askWhyResult?.explanation || audioState === 'loading') return;
     stopAllAudio();
     setAudioMessage(null);
     const spoken = `${askWhyResult.explanation} ${askWhyResult.hint ? `Hint: ${askWhyResult.hint}` : ''}`.trim();
+    const chunks = segmentTextForSpeech(spoken, 900);
+    if (!chunks.length) return;
+
     const controller = new AbortController();
     audioAbortRef.current = controller;
     setAudioState('loading');
 
-    try {
-      const audioPayload = await speakTextApi(
-        {
-          text: spoken,
-          language: 'en',
-          voice: 'configured_voice',
-          style: 'warm_teacher',
-        },
-        controller.signal
-      );
-      if (controller.signal.aborted) return;
-      setAudioMode('external');
-      playAudioBlob(audioPayload.blob, {
-        onStart: () => setAudioState('playing'),
-        onPause: () => setAudioState('paused'),
-        onResume: () => setAudioState('playing'),
-        onEnd: () => {
-          setAudioState('idle');
-          setAudioMode(null);
-        },
-        onError: (msg) => {
-          setAudioState('error');
-          setAudioMode(null);
-          setAudioMessage(msg || 'Generated audio playback failed.');
-        },
+    const playBlobAsync = (blob) =>
+      new Promise((resolve, reject) => {
+        playAudioBlob(blob, {
+          onStart: () => setAudioState('playing'),
+          onPause: () => setAudioState('paused'),
+          onResume: () => setAudioState('playing'),
+          onEnd: () => resolve(),
+          onError: (msg) => reject(new Error(msg || 'Generated audio playback failed.')),
+        });
       });
+
+    try {
+      for (let i = 0; i < chunks.length; i += 1) {
+        if (controller.signal.aborted) return;
+        const audioPayload = await speakTextApi({ text: chunks[i] }, controller.signal);
+        if (controller.signal.aborted) return;
+        setAudioMode('external');
+        await playBlobAsync(audioPayload.blob);
+      }
+      if (!controller.signal.aborted) {
+        setAudioState('idle');
+        setAudioMode(null);
+      }
     } catch (err) {
       if (controller.signal.aborted || err?.name === 'AbortError') return;
       if (ttsSupported) {

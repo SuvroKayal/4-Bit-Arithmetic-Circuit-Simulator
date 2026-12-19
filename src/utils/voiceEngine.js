@@ -1,6 +1,44 @@
 let activeAudio = null;
 let activeAudioUrl = null;
 
+export function segmentTextForSpeech(text, maxChunkLength = 900) {
+  const cleaned = String(text || '').trim();
+  if (!cleaned) return [];
+  if (cleaned.length <= maxChunkLength) return [cleaned];
+
+  const sentences = cleaned.match(/[^.!?\n]+(?:[.!?\n]+|$)/g) || [cleaned];
+  const chunks = [];
+  let current = '';
+
+  for (const rawSentence of sentences) {
+    const sentence = rawSentence.trim();
+    if (!sentence) continue;
+    if (!current) {
+      if (sentence.length <= maxChunkLength) {
+        current = sentence;
+      } else {
+        for (let i = 0; i < sentence.length; i += maxChunkLength) {
+          chunks.push(sentence.slice(i, i + maxChunkLength).trim());
+        }
+      }
+    } else if (`${current} ${sentence}`.length <= maxChunkLength) {
+      current = `${current} ${sentence}`;
+    } else {
+      chunks.push(current);
+      if (sentence.length <= maxChunkLength) {
+        current = sentence;
+      } else {
+        for (let i = 0; i < sentence.length; i += maxChunkLength) {
+          chunks.push(sentence.slice(i, i + maxChunkLength).trim());
+        }
+        current = '';
+      }
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
 export function stopAudio() {
   if (activeAudio) {
     try {
