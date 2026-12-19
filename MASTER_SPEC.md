@@ -1,139 +1,164 @@
-# LUMEN Master Specification
+# LUMEN — Master Product & Architecture Specification
 
-## 1. Product Overview
-
-LUMEN is an interactive engineering education platform focused on Computer Organization and Digital Logic. It bridges the gap between memorized truth tables and an intuitive understanding of signal flow, intermediate calculations, and hardware arithmetic conventions.
-
-**Tagline:** *Understand the logic. See the connection. Build the knowledge.*
+**Status:** Consolidated Architecture Baseline (Phase 1)  
+**Target Platform:** Windows-first local development, web deployment  
+**Budget Policy:** Free-tier / zero-paid-dependency architecture
 
 ---
 
-## 2. Product Scope & Boundaries
+## 1. Product Vision
 
-### Included in Current Demo Release
-- Focused public site (`/`, `/explore`, `/about`), with `/features` and `/how-it-works` redirecting to `/about`.
-- Streamlined application shell (`/app/circuits`, `/app/circuit/:circuitId`, `/app/feedback`), with `/app` and `/app/dashboard` redirecting directly to `/app/circuits`.
-- Six interactive circuit simulators (`/app/circuit/:circuitId`) with direct SVG input interaction, Predict Mode, Step-by-Step `operationMap` highlighting, Shareable URL state (`URLSearchParams`), clickable Truth Table rows, 18 deterministic goal-based challenges with `localStorage` progress tracking, and single-warning offline fallback.
-- Python/FastAPI backend serving as the primary calculation source of truth.
-- Centralized frontend API client (`src/services/api.js`) with input validation, abortable requests, loading states, and offline fallback.
-- State-reactive SVG circuit diagrams for all six circuits.
-- Light, Dark, and System color themes persisted in `localStorage`.
-- Automated backend (`pytest`) and frontend (`vitest`, `node --test`) test suites.
+LUMEN is an AI-powered, reading-first interactive Digital Electronics learning platform. It bridges theory and hardware intuition across three core pillars:
 
-### Explicitly Excluded from Current Demo Release (Targeted in Adaptive AI Roadmap)
-- Student authentication and persistent server-side accounts (planned in Adaptive AI Phase 2).
-- PostgreSQL persistence for learning records (planned in Adaptive AI Phase 1).
-- Teacher/admin inspection dashboards (explicitly excluded from the initial Adaptive AI release; student-only inspection).
-- Payment gateways or community-contributed circuits.
+1. **Circuit Builder (Free-Form Simulator):** A blackboard-style digital logic workspace where students construct, wire, test, inspect, and save their own combinational and sequential circuits.
+2. **Study Circuits:** Predefined, syllabus-aligned digital circuits (starting with 6 core modules and expanding progressively along the MAKAUT Digital Electronics syllabus) with structured explanations, truth tables, and practice challenges.
+3. **Adaptive AI Teacher:** An honest digital-logic tutor powered by Gemini that explains verified deterministic simulation results, traces signal transitions, identifies misconceptions, asks targeted follow-up questions, and adapts to recorded student evidence.
+
+---
+
+## 2. Locked Architecture Decisions
+
+| Area | Locked Decision |
+|---|---|
+| **Database** | **MongoDB** (replaces all Supabase/SQLite/PostgreSQL plans) |
+| **Authentication** | **Google Sign-In only** (replaces Supabase Auth and password auth) |
+| **AI Teaching Provider** | **Gemini** (`backend/app/services/ai_teaching_service.py`, `x-goog-api-key` header) |
+| **Voice Output** | **Qwen3-TTS** (`Qwen/Qwen3-TTS` `/generate_voice_design` via `gradio_client`) + browser `SpeechSynthesis` fallback |
+| **Voice Input** | Browser Web Speech API (`SpeechRecognition`) with manual text fallback |
+| **Circuit Authority** | **Deterministic simulation engine** is the sole authority for all outputs and truth tables |
+| **AI Authority Boundary** | Explanation and pedagogy only; AI **never** calculates or overrides circuit outputs |
+| **Explanation Modes** | Automatic live explanations + student-controlled step-by-step explanations |
+| **Development & Budget** | Windows-first development; avoid paid services and paid dependencies |
 
 ---
 
 ## 3. Functional Requirements
 
-1. **Six Circuit Simulators:** Each circuit must expose concept overview, purpose/applications, working principle, Boolean/arithmetic rule, interactive input controls, output indicators, intermediate calculation steps, dynamic truth table, reset button, example configurations, and previous/next navigation.
-2. **State Isolation:** Navigating between simulator routes must reset inputs and filter states cleanly so stale values never leak across circuits.
-3. **API Validation & Safety:** All simulation and feedback payloads must be validated with Pydantic schemas; invalid circuit IDs return `404`, invalid inputs return `422`, and unhandled exceptions return `500` without exposing stack traces.
-4. **Diagram Fidelity:** SVG diagrams must reflect live simulation state (selected MUX channel, ripple carry/borrow propagation, arithmetic mode, and active outputs).
+1. **Circuit Builder:** Drag/place logic gates, switches, clocks, and output probes; draw/validate/delete wires; move and rearrange components; run deterministic simulations; inspect live wire states; save and reopen personal circuits.
+2. **Study Circuits:** Interactive schematics, step-by-step operation traces, dynamic truth tables, Predict Mode, and goal-based challenges for all implemented syllabus circuits.
+3. **AI & Voice Tutor:** Live and step-by-step Gemini explanations grounded in verified outputs; contextual follow-up questions (`Ask Why`); on-demand expressive Qwen3-TTS playback with Pause/Resume/Stop and `SpeechSynthesis` fallback.
+4. **Student Workspace & Privacy:** Google Sign-In, personal learning dashboard, evidence-based mastery tracking, student-only record inspection, and self-service export/deletion.
 
 ---
 
-## 4. Non-Functional Requirements
+## 4. System Architecture
 
-- **Responsiveness:** Clean layout across desktop, tablet (`<=1000px`), and mobile (`<=720px`) without horizontal overflow.
-- **Accessibility:** Native interactive controls, `aria-label` / `aria-pressed` attributes, keyboard focus visibility, and semantic landmarks.
-- **Determinism:** Frontend and backend engines produce identical outputs for all input combinations.
-- **Windows 11 Compatibility:** Standard `python -m venv`, `pip`, `uvicorn`, and `npm` workflows.
-
----
-
-## 5. Architecture Overview
-
-### Frontend (`src/`)
-- `src/App.jsx` & `src/routes/AppRoutes.jsx`: `BrowserRouter` and route definitions.
-- `src/layouts/`: `PublicLayout.jsx` and `WorkspaceLayout.jsx`.
-- `src/pages/`: Modular public (`HomePage`, `SimplePage`, `ExplorePage`), workspace (`DashboardPage`, `LibraryPage`, `FeedbackPage`, `NotFoundPage`), and simulator (`CircuitPage`) pages.
-- `src/components/`: `CircuitDiagram.jsx`, `circuits/` (`InputControls`, `OutputSummary`, `StepsList`, `TruthTable`), and `common/` (`Logo`, `ThemeToggle`, `CircuitCard`).
-- `src/services/api.js`: Centralized `fetch` wrapper with `validateCircuitInputs`, `simulateCircuitApi`, `fetchTruthTableApi`, `fetchCircuits`, `fetchCircuitDetail`, `submitFeedbackApi`, and `checkHealth`.
-- `src/circuitEngine.js`: Mathematically identical JS engine used strictly as an explicitly labeled offline fallback when the FastAPI backend is unreachable, plus independent unit testing.
-- `src/styles.css`: Tokenized design system with `[data-theme="dark"]` and responsive rules.
-
-### Backend (`backend/app/`)
-- `main.py`: FastAPI app factory, CORS middleware (`localhost:3000`, `localhost:5173`), global exception handler.
-- `api/routes/`: `health.py`, `circuits.py`, `feedback.py`.
-- `schemas/`: Strict Pydantic models (`MuxInputs`, `FullAdderInputs`, `Adder4BitInputs`, `FullSubtractorInputs`, `Subtractor4BitInputs`, `ArithmeticUnitInputs`, `FeedbackRequest`).
-- `services/simulation_service.py`: Input validation and dispatch to circuit engines + `operation_mapping.py`.
-- `circuits/`: Pure Python deterministic modules (`multiplexer.py`, `full_adder.py`, `adder_4bit.py`, `full_subtractor.py`, `subtractor_4bit.py`, `arithmetic_unit.py`, `operation_mapping.py`, `registry.py`).
+```text
+React + Vite Frontend (Light #0B3048 / Dark #080808, Reading-First UI)
+  ├── Public Landing (/) — Pixel-Tech entry, zero circuit visuals
+  ├── Student Dashboard & Study Circuits (/app/circuits, /app/circuit/:id)
+  └── Circuit Builder Canvas (Phase 3)
+        │  HTTPS / JSON (Google ID Token + Abortable Requests)
+        ▼
+FastAPI Backend (Python 3.12, Windows-first)
+  ├── Auth & Ownership Layer (Google ID Token verification -> MongoDB users)
+  ├── Deterministic Circuit Engine (Combinational + Sequential graph solver)
+  ├── AI Teaching Service (GeminiTeachingProvider + DeterministicFallbackProvider)
+  ├── Voice Service (Qwen3TTSProvider via gradio_client + bounded LRU cache)
+  └── Learning & Persistence Layer (MongoDB repositories + rate limiter)
+```
 
 ---
 
-## 6. Circuit Specifications
+## 5. Database Architecture (MongoDB)
 
-1. **4:1 Multiplexer (`mux-4to1`):** Inputs `d0..d3, s0, s1` ∈ `{0,1}`; Output `y = D[(s1 << 1) | s0]`. 64 truth-table combinations.
-2. **Full Adder (`full-adder`):** Inputs `a, b, cin` ∈ `{0,1}`; `Sum = A ⊕ B ⊕ Cin`, `Cout = AB + ACin + BCin`. 8 combinations.
-3. **4-bit Adder (`adder-4bit`):** Inputs `a, b` ∈ `0..15`, `cin` ∈ `{0,1}`; 4 ripple-carry full-adder stages; Outputs `sum` (4-bit), `cout`, and per-stage `stages`. 512 combinations (`16 × 16 × 2`).
-4. **Full Subtractor (`full-subtractor`):** Inputs `a, b, bin` ∈ `{0,1}`; `Difference = A ⊕ B ⊕ Bin`, `Bout = (~A·B) + (~A·Bin) + (B·Bin)`. 8 combinations.
-5. **4-bit Subtractor (`subtractor-4bit`):** Inputs `a, b` ∈ `0..15`; 4 ripple-borrow full-subtractor stages; Outputs `difference` (modulo-16 two's-complement), `borrow` (`1` if `A < B`), `underflow` (`bool`), `twosComplement`. 256 combinations.
-6. **4-bit Arithmetic Unit (`arithmetic-unit`):** Inputs `a, b` ∈ `0..15`, `operation` ∈ `{"add", "sub", "inc", "dec"}` (`00`, `01`, `10`, `11`). Subtraction uses `A + NOT(B) + 1`; addition/increment set carry/overflow, subtraction/decrement set borrow/underflow.
+All persistent application state moves from SQLite/Supabase to **MongoDB** using `student_id` (`ObjectId` / Google `sub` index) ownership enforcement on the backend:
 
----
+| Collection | Purpose | Key Indexes |
+|---|---|---|
+| `users` | Google-authenticated student profile (`google_sub`, `email`, `name`, `created_at`) | Unique `google_sub`, unique `email` |
+| `saved_circuits` | Student-built Circuit Builder graphs (`user_id`, `name`, `nodes`, `wires`, `updated_at`) | `(user_id, updated_at DESC)` |
+| `learning_sessions` | Study session start/end, active circuit, duration | `(user_id, started_at DESC)` |
+| `circuit_runs` | Executed simulations & predictions (`user_id`, `circuit_id`, `inputs`, `outputs`, `matched_prediction`) | `(user_id, circuit_id, created_at DESC)` |
+| `student_attempts` | Challenge & quiz answers (`user_id`, `circuit_id`, `concept_key`, `is_correct`, `hint_used`) | `(user_id, concept_key, created_at DESC)` |
+| `misconceptions` | Recurring error patterns linked to gate/operation IDs | `(user_id, misconception_code)` |
+| `concept_mastery` | Deterministic mastery state computed strictly from recorded attempt evidence | Unique `(user_id, concept_key)` |
+| `lesson_progress` | Visited study circuits and step completion state | Unique `(user_id, circuit_id)` |
+| `learning_recommendations` | Evidence-backed next topics and weak-concept revision items | `(user_id, priority DESC)` |
+| `feedback_submissions` | Student feedback & circuit suggestions (`status: pending\|accepted\|rejected`) | `(user_id, created_at DESC)` |
 
-## 7. Data Flow
-
-1. User interacts with input controls or example buttons in `CircuitPage`.
-2. `validateCircuitInputs` validates inputs client-side.
-3. `CircuitPage` dispatches `POST /api/circuits/{circuitId}/simulate` via `src/services/api.js` with an `AbortController` signal.
-4. `TruthTable` dispatches `GET /api/circuits/{circuitId}/truth-table` via `fetchTruthTableApi` with an `AbortController` signal.
-5. FastAPI validates payloads via Pydantic, executes the pure Python circuit engine, and returns outputs, intermediate steps, stage data, and truth-table rows.
-6. React updates `CircuitDiagram`, `OutputSummary`, `StepsList`, and `TruthTable` with the latest non-aborted backend response, or explicitly labels an offline fallback if the backend is unreachable.
-
----
-
-## 8. Acceptance Criteria
-
-- All 6 circuit engines verified exhaustively in both Python (`pytest`) and JavaScript (`node --test`).
-- All public, workspace, simulator, and 404 routes render and refresh cleanly.
-- Backend API endpoints respond with validated JSON and proper HTTP status codes (`200`, `201`, `404`, `422`, `500`).
-- Vitest + React Testing Library tests pass.
-- `vite build` succeeds without errors.
+**Mastery Integrity Rule:** Viewing an explanation or completing a lesson **never** grants concept mastery. Mastery requires deterministic backend evaluation over sufficient verified `student_attempts`.
 
 ---
 
-## 9. Adaptive AI & Persistence Architecture (Confirmed Decisions)
+## 6. Google Authentication Architecture
 
-Detailed gap analysis, relational schema design, and existing-file mappings are documented in [docs/ADAPTIVE_AI_AUDIT.md](docs/ADAPTIVE_AI_AUDIT.md).
+- **Sign-In Flow:** Frontend uses **Google Sign-In only** (Google Identity Services / OAuth 2.0) to obtain a Google ID token, sent to FastAPI `POST /api/auth/google`.
+- **Backend Verification:** FastAPI verifies the Google ID token signature (Google JWKS), `iss` (`accounts.google.com`), `aud` (configured `GOOGLE_CLIENT_ID`), `exp`, and `sub`, upserts the `users` document in MongoDB, and issues an application session/JWT (or verifies the Google-backed session on every protected route).
+- **Zero Frontend Trust:** Backend dependencies derive `student_id` exclusively from verified tokens—never from request bodies or query parameters.
+- **No Password Storage:** Passwords and Supabase Auth are excluded.
 
-### 9.1 Student Data Storage
-- **Authoritative Database:** PostgreSQL integrated via **SQLAlchemy 2.x** and **Alembic** migrations.
-- `localStorage` (`src/utils/progressStore.js`) is **not** an authoritative store for student learning records; it serves only as a non-authoritative offline/unauthenticated cache.
+---
 
-### 9.2 Authentication & Student-Only Inspection Permissions
-- **Authentication:** Email/password with Argon2id hashing and **HttpOnly, SameSite=Lax** session cookies backed by a `student_sessions` table (`allow_credentials=True` on explicit CORS origins in `backend/app/main.py`).
-- **Permissions:** Student-only inspection in the initial release. Every student can access only their own records; no cross-student inspection and no teacher/admin dashboard.
-- **Authorization:** Enforced strictly on the backend (`get_current_student` dependency); frontend-supplied student IDs are never trusted.
+## 7. Circuit Builder Architecture (Unified Graph Engine)
 
-### 9.3 Student Intelligence Profile (Relational Schema)
-PostgreSQL persists `students`, `student_sessions`, `learning_sessions`, `circuit_activities`, `challenge_attempts` (correct/incorrect answers and hint usage), `concept_mastery`, `misconception_records`, `mastery_snapshots` (progress over time), and `learning_recommendations` with foreign keys, `ON DELETE CASCADE`, `CHECK` constraints, and student-scoped indexes.
+A single reusable simulation core will power both **custom Circuit Builder graphs** and **Study Circuits**:
 
-### 9.4 Honest AI Mentor
-- **Deterministic Backend Authority:** Python services calculate all correctness, mastery scores, and misconception evidence. The AI never invents mastery scores or progress.
-- **Pedagogical Contract:** `GeminiTeachingProvider` (preserving the existing `AITeachingProvider` and `DeterministicFallbackProvider` abstraction in `backend/app/services/ai_teaching_service.py`) must clearly identify incorrect answers, explain why using verified gate/signal values, avoid automatic agreement or generic praise, distinguish verified mistakes from uncertain diagnoses, cite recurring misconception evidence, and motivate using measurable backend-verified improvement.
+1. **Component Registry:** Typed definitions for inputs (`SWITCH`, `CLOCK`, `NIBBLE_INPUT`), combinational gates (`AND`, `OR`, `NOT`, `NAND`, `NOR`, `XOR`, `XNOR`, `MUX`), sequential elements (`SR_LATCH`, `D_FF`, `JK_FF`, `T_FF`, `REGISTER`, `COUNTER`), and outputs (`LED`, `PROBE`, `HEX_DISPLAY`).
+2. **Terminals & Graph Model:** Every node exposes typed input/output pins; wires connect `sourceNode.pin -> targetNode.pin`.
+3. **Validation & Routing:** Rejects output-to-output shorts, multi-driver contention on single-driver pins, and unclocked combinational feedback loops with clear diagnostic errors.
+4. **Combinational & Sequential Evaluation:**
+   - Combinational subgraphs evaluate in topological order, emitting deterministic outputs and an ordered `operationMap` trace.
+   - **Sequential Circuits:** Maintain persistent per-circuit state (`q`, `prev_clock`) and transition strictly on clock edges (`rising`/`falling`), never treated as stateless combinational gates.
 
-### 9.5 Privacy & Data Management
-- Strict `student_id` record isolation and secure session revocation.
-- Minimal, PII-free context sharing with external AI providers (`GeminiTeachingProvider` / `OpenAITeachingProvider`).
-- Self-service student data export (`GET /api/students/me/export`) and deletion (`DELETE /api/students/me`).
-- Pre-migration PostgreSQL backups (`pg_dump`) and tested Alembic `upgrade`/`downgrade` scripts.
+---
 
-### 9.6 Phased Implementation Roadmap
-1. **Phase 1 — Database Foundation:** PostgreSQL + SQLAlchemy 2.x + Alembic initial schema.
-2. **Phase 2 — Student Authentication & Ownership:** Auth endpoints, HttpOnly cookie sessions, `get_current_student`, and frontend Auth UI.
-3. **Phase 3 — Learning Event Collector & Profile Persistence:** Persist sessions, circuit activities, challenge attempts, and hints.
-4. **Phase 4 — Deterministic Mastery & Misconception Engine:** Compute mastery scores, `mastery_snapshots`, misconceptions anchored to `operation_mapping.py`, and recommendations.
-5. **Phase 5 — Honest AI Mentor & Adaptive Teaching:** Extend `AITeachingProvider` and `instructorOrchestrator.js` with honest diagnosis and adaptive guidance.
-6. **Phase 6 — My Learning Intelligence Dashboard & Privacy:** Student-only `/app/dashboard` view plus data export and deletion endpoints.
+## 8. Study Circuits Architecture
 
-### 9.7 Landing Page, Entry Flow & Theme Palettes
-- **Minimal Landing Page (`/`):** Dashboard-style entry point featuring only the LUMEN identity, concise platform description, and a prominent `Enter LUMEN` CTA. No interactive circuit simulators, explanatory circuit demonstrations, lengthy theory, or redundant marketing sections on `/`; the dashboard, Circuit Library, and Instructor live inside `/app/*`.
-- **`Enter LUMEN` Entry Flow:** Navigates to `/app`, routing authenticated students to `/app/dashboard` (and `/app/circuits` / `/app/circuit/:circuitId`) and unauthenticated users to sign in once Phase 2/6 are implemented.
-- **Confirmed Light Theme Palette (`:root`):** Soft Pearl (`#F2F0E9`) primary background, Deep Midnight Teal (`#0B3048`) primary dark surfaces, text, and structural elements, and Lime (`#B9F12F`) primary accent used sparingly for highlights and key actions.
-- **Preserved Dark Theme Palette (`:root[data-theme="dark"]`):** Jet Black (`#080808`), Warm Light Grey (`#D6D2CB`), and Electric Lime (`#D9FF36`). Semantic CSS tokens (`--accent`, `--accent-ink`, `--accent-border`) must be used across components so both themes remain consistent.
+- **Implemented Foundations (6 modules):** `mux-4to1`, `full-adder`, `adder-4bit`, `full-subtractor`, `subtractor-4bit`, `arithmetic-unit` (Python + JS parity verified).
+- **Syllabus Expansion:** Progressive additions aligned with the **MAKAUT Digital Electronics** syllabus (logic gates, Boolean minimization/K-maps, decoders/encoders, comparators, latches/flip-flops, shift registers, synchronous/asynchronous counters) built on the unified Circuit Engine.
+
+---
+
+## 9. AI Teaching & Synchronization Architecture
+
+```text
+Student interaction
+  -> Deterministic Simulation Engine (verified outputs + structured operationMap trace)
+  -> Debounced / Stale-Safe Request (AbortController + hash check)
+  -> Gemini Teaching Service (honest explanation, misconception diagnosis, follow-up)
+  -> Synchronized UI (text answer + highlighted SVG/canvas nodes + optional Voice)
+```
+
+- **Explanation Modes:**
+  - **Automatic Live Mode:** Triggers after meaningful circuit settles (debounced, e.g. `400–600ms`, cancelling in-flight stale requests via `AbortController`).
+  - **Step-by-Step & Ask Why Mode:** Student-controlled stepping through `operationMap` or conversational follow-ups (`history` up to 6 turns).
+- **Caching & Cost Control:** Shared cache keys include `(prompt_version, model, circuit_id, operation, inputs, outputs, question)`; personalized/conversational payloads bypass shared caching.
+
+---
+
+## 10. Voice Architecture
+
+- **Input (STT):** Browser `SpeechRecognition` populates an editable draft field before submission; manual text input is always available.
+- **Output (TTS):**
+  - Primary expressive voice: `POST /api/voice/speak` -> `Qwen3TTSProvider` (`gradio_client` -> `Qwen/Qwen3-TTS`, `/generate_voice_design`, server-configured `English` teacher voice).
+  - Long answers are segmented along sentence boundaries (`segmentTextForSpeech`) without truncation; identical segments use a bounded in-memory LRU cache.
+  - Automatic fallback to browser `SpeechSynthesis` when `TTS_ENABLED=false` or ZeroGPU is queued/unavailable.
+  - Manual **Listen**, **Pause / Resume**, and **Stop** controls; never auto-plays.
+
+---
+
+## 11. Security & Privacy Requirements
+
+- Secrets (`GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, `MONGODB_URI`, optional `TTS_HF_TOKEN`) live exclusively in backend environment variables (`backend/.env`, gitignored); `.env.example` holds placeholders only.
+- Student PII and learning histories are isolated per verified `user_id` and never forwarded to Hugging Face TTS.
+- Temporary TTS audio files live inside `tempfile.TemporaryDirectory()` and are deleted immediately after reading bytes.
+- Rate limiting protects AI and TTS routes against abuse.
+
+---
+
+## 12. Testing & Acceptance Criteria
+
+- **Automated Suites:** `pytest` (backend unit, API, auth, DB, AI, TTS, cross-engine), `vitest` (frontend components, hooks, accessibility, voice/AI mocks), `node --test` (JS circuit engine), and `vite build`.
+- **External Provider Policy:** Automated tests mock Gemini, Google JWKS, MongoDB (where isolated), and Qwen3-TTS; live quota is never consumed in CI.
+- **Truthfulness Gate:** A feature is marked complete only when verified end-to-end against its acceptance criteria.
+
+---
+
+## 13. Consolidated 5-Phase Development Roadmap
+
+1. **Phase 1 — Product Specification and Architecture (Current):** Codebase audit (`docs/ARCHITECTURE_AUDIT.md`) and consolidated `MASTER_SPEC.md`.
+2. **Phase 2 — Backend, MongoDB and Google Authentication:** Replace Supabase/SQLite stores with MongoDB repositories, implement Google Sign-In verification (`POST /api/auth/google`), and migrate feedback, suggestions, and learning records.
+3. **Phase 3 — Complete Interactive Circuit Simulator:** Implement unified component registry, circuit graph/wire validation, sequential clock-driven engine, drag-and-drop Circuit Builder canvas, and `saved_circuits` persistence + MAKAUT study circuits.
+4. **Phase 4 — Adaptive AI Teacher:** Wire automatic live (debounced/stale-safe) and step-by-step Gemini explanations to both custom and study circuits, grounded in deterministic traces and MongoDB misconception/mastery evidence.
+5. **Phase 5 — Student Experience and Production Release:** Full Learning Intelligence Dashboard, self-service data export/deletion, live responsive browser verification (`360px`–`1920px`), deployment hardening, and production acceptance audit.
