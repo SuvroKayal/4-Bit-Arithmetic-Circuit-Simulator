@@ -6,6 +6,7 @@ import ExplorePage from '../pages/public/ExplorePage';
 import SignInPage from '../pages/public/SignInPage';
 import LibraryPage from '../pages/workspace/LibraryPage';
 import FeedbackPage from '../pages/workspace/FeedbackPage';
+import ProfilePage from '../pages/workspace/ProfilePage';
 import NotFoundPage from '../pages/workspace/NotFoundPage';
 import CircuitPage from '../pages/circuits/CircuitPage';
 import CircuitBuilderPage from '../pages/circuits/CircuitBuilderPage';
@@ -84,6 +85,14 @@ export default function AppRoutes() {
           element={
             <ProtectedAppRoute>
               <FeedbackPage />
+            </ProtectedAppRoute>
+          }
+        />
+        <Route
+          path="/app/profile"
+          element={
+            <ProtectedAppRoute>
+              <ProfilePage />
             </ProtectedAppRoute>
           }
         />

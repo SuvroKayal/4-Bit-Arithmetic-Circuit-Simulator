@@ -1,34 +1,72 @@
-# LUMEN Deployment Guide (Vercel + Render + Supabase)
+# LUMEN — Deployment & Operations Guide
 
-## 1. CI/CD Pipeline (`.github/workflows/ci.yml`)
-- Runs on every push and pull request targeting `main`.
-- **Frontend job:** `npm ci`, `npm test` (`vitest run`), `npm run test:engine`, `npm run build`.
-- **Backend job:** `pip install -r backend/requirements-dev.txt`, `python -m pytest backend/tests -v` (including JS/Python cross-engine checks), and `/api/health` startup verification without production secrets.
+## 1. Architecture Summary (Zero Paid Dependencies by Default)
 
-## 2. Backend Deployment (Render — `render.yaml`)
-- **Root Directory:** `backend`
-- **Build Command:** `pip install -r requirements.txt` (runtime-only; excludes `pytest`)
-- **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- **Health Check:** `/api/health`
-- **Required Render Environment Variables (set in Render Dashboard, never in Git):**
-  - `LUMEN_CORS_ORIGINS` — exact Vercel frontend origin(s), e.g., `https://lumen.vercel.app` (never `*`)
-  - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`
-  - `LUMEN_FEEDBACK_STORAGE=supabase`, `LUMEN_LEARNING_STORAGE=supabase`
-  - Optional AI: `LUMEN_AI_PROVIDER=gemini`, `LUMEN_AI_API_KEY=<key>`, `LUMEN_AI_MODEL=gemini-2.5-flash`
+- **Frontend:** React + Vite (`npm run build` -> `dist/`), deployable on Vercel (`vercel.json`) or static hosting.
+- **Backend:** FastAPI + Uvicorn (`backend/app/main.py`), deployable on Render (`render.yaml`) or any Python 3.12 host.
+- **Database:** MongoDB (`pymongo.AsyncMongoClient`), e.g. MongoDB Atlas M0 free tier or local MongoDB Community Server.
+- **Authentication:** Google Sign-In only (`GOOGLE_CLIENT_ID`, RS256 Google JWKS verification + `HttpOnly, SameSite=Lax` LUMEN session cookies).
+- **AI Teaching:** Google Gemini API (`GEMINI_API_KEY`, `gemini-3.5-flash-lite` default, `x-goog-api-key` header) with deterministic fallback.
+- **Expressive Voice:** Hosted Hugging Face Space `Qwen/Qwen3-TTS` (`/generate_voice_design` via `gradio_client`) with browser `SpeechSynthesis` fallback.
 
-## 3. Frontend Deployment (Vercel — `vercel.json`)
-- **Build Command:** `npm run build` (`dist/`)
-- **SPA Routing:** `vercel.json` rewrites all paths to `/index.html`.
-- **Required Vercel Environment Variables (set in Vercel Dashboard):**
-  - `VITE_API_BASE_URL` — Render backend API URL ending in `/api` (e.g., `https://lumen-backend.onrender.com/api`)
-  - Optional Auth: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (never put `SUPABASE_SERVICE_ROLE_KEY` or `LUMEN_AI_API_KEY` in `VITE_*` variables!)
+---
 
-## 4. Persistent Infrastructure Warning
-- Render's container filesystem is **ephemeral** and not shared across multiple instances.
-- **Do not** deploy student learning records, feedback, or multi-instance rate limits to ephemeral local SQLite in production: configure Supabase PostgreSQL (`supabase/migrations/001`–`004`) and a shared rate-limit store for multi-instance deployments.
-- Review and run Supabase SQL migrations manually with backups before deploying schema-dependent backend releases.
+## 2. Production Backend Environment Variables (`backend/.env` or Host Secrets)
 
-## 5. Error Monitoring (Sentry — Optional)
-- **Backend:** Set `LUMEN_SENTRY_DSN`, `LUMEN_ENV=production`, and `LUMEN_SENTRY_ENABLED=true` in Render (`LUMEN_SENTRY_TRACES_SAMPLE_RATE=0.0` by default).
-- **Frontend:** Set `VITE_SENTRY_DSN` and `VITE_APP_ENV=production` in Vercel.
-- **Privacy & Safety:** Both `backend/app/core/monitoring.py` and `src/services/monitoring.js` scrub `Authorization`, `x-goog-api-key`, `Bearer` tokens, API keys, and `studentContext`, ignore expected `4xx` validation errors, and degrade silently if monitoring is unreachable or unset.
+Never commit `.env` or real secrets. Use `.env.example` as a placeholder reference:
+
+```env
+# Database (MongoDB)
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
+MONGODB_DB_NAME=lumen
+MONGODB_TIMEOUT_MS=5000
+
+# Google Sign-In & Session Signing
+GOOGLE_CLIENT_ID=<your-google-oauth-client-id>.apps.googleusercontent.com
+LUMEN_AUTH_SECRET=<random-64-char-hex-secret>
+LUMEN_SESSION_TTL_SECONDS=86400
+LUMEN_COOKIE_SECURE=true
+
+# CORS (Explicit frontend origins only; never *)
+LUMEN_CORS_ORIGINS=https://your-lumen-frontend.vercel.app
+
+# Gemini AI Instructor
+LUMEN_AI_PROVIDER=gemini
+GEMINI_API_KEY=<your-gemini-api-key>
+LUMEN_AI_MODEL=gemini-3.5-flash-lite
+LUMEN_AI_TIMEOUT_SECONDS=8.0
+LUMEN_AI_MAX_REQUESTS_PER_MINUTE=30
+
+# Qwen3-TTS (Optional; disabled by default)
+TTS_ENABLED=false
+TTS_PROVIDER=qwen3
+TTS_SPACE_ID=Qwen/Qwen3-TTS
+TTS_API_NAME=/generate_voice_design
+TTS_LANGUAGE=English
+TTS_MAX_TEXT_LENGTH=1200
+TTS_TIMEOUT=90.0
+TTS_HF_TOKEN=
+```
+
+---
+
+## 3. Google OAuth Configuration
+1. Open Google Cloud Console -> **APIs & Services -> Credentials -> Create OAuth Client ID (Web application)**.
+2. Add your frontend origins (`http://localhost:3000`, `http://localhost:5173`, `https://your-lumen-frontend.vercel.app`) to **Authorized JavaScript origins**.
+3. Copy the Client ID into `GOOGLE_CLIENT_ID` on the backend. No Google client secret is required in the frontend.
+
+---
+
+## 4. Health Check, Backups & Recovery
+- **Health Endpoint:** `GET /api/health` returns `status: "ok"` and `database: "connected" | "unconfigured" | "unavailable"`.
+- **MongoDB Indexes:** Automatically initialized on FastAPI startup via `ensure_indexes()` (`backend/app/core/database.py`).
+- **Backups & Recovery:**
+  - **Local / Self-Hosted:** Schedule `mongodump --uri="$MONGODB_URI" --archive=lumen-backup.gz --gzip` and restore via `mongorestore --uri="$MONGODB_URI" --archive=lumen-backup.gz --gzip`.
+  - **MongoDB Atlas:** Enable automated daily snapshots (Atlas M0/flex) or periodic `mongodump` exports.
+
+---
+
+## 5. Free-Tier Constraints & Limitations
+- **Hugging Face ZeroGPU (`Qwen/Qwen3-TTS`):** 60-second execution cap per call and free daily ZeroGPU quota; ~20–30s generation latency. `TTS_ENABLED` defaults to `false`, and browser `SpeechSynthesis` provides instant fallback.
+- **Gemini Free Tier:** Subject to Google AI Studio RPM/RPD limits; rate-limited or failed calls fall back cleanly to deterministic explanations.
+- **Render / Static Free Tiers:** Cold starts may occur after inactivity; keep `MONGODB_TIMEOUT_MS` >= 5000ms.

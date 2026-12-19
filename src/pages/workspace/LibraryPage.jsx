@@ -76,6 +76,8 @@ export default function LibraryPage() {
   const weakConcepts = learningProfile?.weakConcepts || [];
   const masteredConcepts = learningProfile?.masteredConcepts || [];
   const recentEvents = learningProfile?.recentEvents || [];
+  const recommendations = learningProfile?.recommendations || [];
+  const savedCircuits = learningProfile?.savedCircuits || [];
 
   const studentDisplayName = user?.displayName || (user?.email ? user.email.split('@')[0] : null);
 
@@ -190,7 +192,21 @@ export default function LibraryPage() {
                 <Target size={15} /> Recommended Learning
               </span>
             </div>
-            {weakConcepts.length > 0 ? (
+            {recommendations.length > 0 ? (
+              <ul className="dashboard-list">
+                {recommendations.slice(0, 3).map((item, idx) => (
+                  <li key={`${item.conceptKey}-${idx}`} className="dashboard-list-item">
+                    <div>
+                      <strong>{item.conceptKey}</strong>
+                      <span>{item.reason}</span>
+                    </div>
+                    <Link className="button button-small button-secondary" to={`/app/circuit/${item.circuitId}`}>
+                      Practice
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : weakConcepts.length > 0 ? (
               <ul className="dashboard-list">
                 {weakConcepts.slice(0, 3).map((item) => (
                   <li key={item.conceptKey} className="dashboard-list-item">
@@ -266,6 +282,26 @@ export default function LibraryPage() {
               <p className="dashboard-empty-note">
                 No recorded attempts yet. Open any circuit below and run a prediction or challenge to start building your learning history.
               </p>
+            )}
+            {savedCircuits.length > 0 && (
+              <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
+                <span className="sidebar-label" style={{ padding: 0, marginBottom: '8px' }}>
+                  Saved Custom Circuits ({savedCircuits.length})
+                </span>
+                <ul className="dashboard-list">
+                  {savedCircuits.slice(0, 2).map((sc) => (
+                    <li key={sc.saved_circuit_id || sc.id} className="dashboard-list-item">
+                      <div>
+                        <strong>{sc.name}</strong>
+                        <span>{(sc.nodes || []).length} components</span>
+                      </div>
+                      <Link className="button button-small button-secondary" to="/app/builder">
+                        Open
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </article>
         </section>

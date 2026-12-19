@@ -384,28 +384,74 @@ class MongoLearningRepository:
         recent_attempts = await (
             db["attempts"].find({"user_id": user_id}).sort("created_at", -1).limit(10).to_list(length=10)
         )
+        saved_circuits = await (
+            db["saved_circuits"].find({"user_id": user_id}).sort("updated_at", -1).limit(10).to_list(length=10)
+        )
+
+        weak_concepts = [
+            {"conceptKey": m["concept_key"], "circuitId": m["circuit_id"], "accuracy": m["accuracy"]}
+            for m in mastery_docs
+            if m.get("mastery_level") in ("needs_revision", "developing")
+        ]
+        mastered_concepts = [
+            {"conceptKey": m["concept_key"], "circuitId": m["circuit_id"], "accuracy": m["accuracy"]}
+            for m in mastery_docs
+            if m.get("mastery_level") == "mastered"
+        ]
+        repeated_mistakes = [
+            {"misconceptionCode": mc["misconception_code"], "circuitId": mc.get("circuit_id"), "count": mc.get("occurrence_count", 1)}
+            for mc in misconception_docs
+        ]
+
+        recommendations: list[dict[str, Any]] = []
+        for rm in repeated_mistakes:
+            if rm["count"] >= 2:
+                recommendations.append({
+                    "type": "revise_misconception",
+                    "circuitId": rm.get("circuitId") or "full-adder",
+                    "conceptKey": rm["misconceptionCode"],
+                    "reason": f"Repeated pattern ({rm['count']} occurrences) recorded in {rm['misconceptionCode']}.",
+                    "priority": 3,
+                })
+        for wc in weak_concepts:
+            recommendations.append({
+                "type": "revise_concept",
+                "circuitId": wc["circuitId"],
+                "conceptKey": wc["conceptKey"],
+                "reason": f"Current accuracy is {wc['accuracy']}% across recorded attempts.",
+                "priority": 2,
+            })
+        for lp in progress_docs:
+            if lp.get("visited") and lp.get("completed_steps", 0) == 0:
+                recommendations.append({
+                    "type": "resume_lesson",
+                    "circuitId": lp["circuit_id"],
+                    "conceptKey": lp["circuit_id"],
+                    "reason": "Lesson started with no completed steps yet.",
+                    "priority": 1,
+                })
+        if mastered_concepts and not weak_concepts:
+            recommendations.append({
+                "type": "advance_challenge",
+                "circuitId": "arithmetic-unit",
+                "conceptKey": "arithmetic-unit",
+                "reason": f"Consistent success across {len(mastered_concepts)} mastered concept(s); ready for combined arithmetic.",
+                "priority": 1,
+            })
+
         return {
             "studentId": user_id,
-            "masteredConcepts": [
-                {"conceptKey": m["concept_key"], "circuitId": m["circuit_id"], "accuracy": m["accuracy"]}
-                for m in mastery_docs
-                if m.get("mastery_level") == "mastered"
-            ],
-            "weakConcepts": [
-                {"conceptKey": m["concept_key"], "circuitId": m["circuit_id"], "accuracy": m["accuracy"]}
-                for m in mastery_docs
-                if m.get("mastery_level") in ("needs_revision", "developing")
-            ],
+            "masteredConcepts": mastered_concepts,
+            "weakConcepts": weak_concepts,
             "insufficientDataConcepts": [
                 {"conceptKey": m["concept_key"], "circuitId": m["circuit_id"]}
                 for m in mastery_docs
                 if m.get("mastery_level") == "insufficient_data"
             ],
-            "repeatedMistakes": [
-                {"misconceptionCode": mc["misconception_code"], "count": mc.get("occurrence_count", 1)}
-                for mc in misconception_docs
-            ],
+            "repeatedMistakes": repeated_mistakes,
             "lessonProgress": [_clean_doc(p) for p in progress_docs],
+            "savedCircuits": [_clean_doc(sc) for sc in saved_circuits],
+            "recommendations": sorted(recommendations, key=lambda r: r["priority"], reverse=True)[:5],
             "recentEvents": [
                 {
                     "conceptKey": a.get("concept_key"),

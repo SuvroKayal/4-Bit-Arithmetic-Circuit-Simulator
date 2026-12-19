@@ -40,6 +40,7 @@ export default function WorkspaceLayout({ children }) {
   const items = [
     { label: 'Circuit Library', to: '/app/circuits', icon: CircuitBoard },
     { label: 'Circuit Builder', to: '/app/builder', icon: Cpu },
+    { label: 'Profile & History', to: '/app/profile', icon: User },
     { label: 'Feedback & Suggestions', to: '/app/feedback', icon: Send },
     { label: 'About', to: '/about', icon: BookOpen },
   ];
