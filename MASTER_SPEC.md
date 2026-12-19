@@ -159,6 +159,6 @@ Student interaction
 
 1. **Phase 1 — Product Specification and Architecture** *(Completed)*
 2. **Phase 2 — Backend, MongoDB and Google Authentication** *(Completed: `AsyncMongoClient` lifecycle & indexes, `MongoLearningRepository`, Google ID token verification + `HttpOnly` sessions, protected `/api/learning/*` & `/api/auth/*` endpoints, frontend `AuthContext`, `/login` page, and `ProtectedAppRoute`)*
-3. **Phase 3 — Complete Interactive Circuit Simulator:** Implement unified component registry, circuit graph/wire validation, sequential clock-driven engine, drag-and-drop Circuit Builder canvas, and `saved_circuits` persistence + MAKAUT study circuits.
+3. **Phase 3 — Complete Interactive Circuit Simulator** *(Completed: `COMPONENT_REGISTRY` & deterministic Python/JS `simulate_circuit_graph` supporting basic gates, combinational blocks, and edge-triggered sequential latches/FFs/registers/counters, `POST /api/circuits/graph/simulate`, and free-form `/app/builder` workspace with wiring, undo/redo, zoom/pan, clock stepping, and save/load)*
 4. **Phase 4 — Adaptive AI Teacher:** Wire automatic live (debounced/stale-safe) and step-by-step Gemini explanations to both custom and study circuits, grounded in deterministic traces and MongoDB misconception/mastery evidence.
 5. **Phase 5 — Student Experience and Production Release:** Full Learning Intelligence Dashboard, self-service data export/deletion, live responsive browser verification (`360px`–`1920px`), deployment hardening, and production acceptance audit.

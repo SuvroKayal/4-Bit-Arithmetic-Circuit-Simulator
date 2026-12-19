@@ -176,3 +176,34 @@ export async function speakTextApi(payload, signal) {
     provider: response.headers.get('x-lumen-tts-provider') || 'external',
   };
 }
+
+export async function simulateGraphApi(payload, signal) {
+  return request('/circuits/graph/simulate', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
+export async function saveCustomCircuitApi(payload, signal) {
+  return request('/learning/saved-circuits', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
+export async function listSavedCircuitsApi(signal) {
+  return request('/learning/saved-circuits', { method: 'GET', signal });
+}
+
+export async function deleteSavedCircuitApi(circuitId, signal) {
+  const response = await fetch(`${API_BASE}/learning/saved-circuits/${encodeURIComponent(circuitId)}`, {
+    method: 'DELETE',
+    credentials: 'include',
+    signal,
+  });
+  if (!response.ok) {
+    throw new ApiError(`Delete failed (${response.status}).`, response.status);
+  }
+}

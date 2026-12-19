@@ -5,6 +5,7 @@ import {
   BookOpen,
   BookOpenCheck,
   CircuitBoard,
+  Cpu,
   Globe2,
   LogOut,
   Menu,
@@ -38,6 +39,7 @@ export default function WorkspaceLayout({ children }) {
 
   const items = [
     { label: 'Circuit Library', to: '/app/circuits', icon: CircuitBoard },
+    { label: 'Circuit Builder', to: '/app/builder', icon: Cpu },
     { label: 'Feedback & Suggestions', to: '/app/feedback', icon: Send },
     { label: 'About', to: '/about', icon: BookOpen },
   ];

@@ -8,6 +8,7 @@ import LibraryPage from '../pages/workspace/LibraryPage';
 import FeedbackPage from '../pages/workspace/FeedbackPage';
 import NotFoundPage from '../pages/workspace/NotFoundPage';
 import CircuitPage from '../pages/circuits/CircuitPage';
+import CircuitBuilderPage from '../pages/circuits/CircuitBuilderPage';
 
 function LegacyCircuitRedirect() {
   const { circuitId } = useParams();
@@ -59,6 +60,14 @@ export default function AppRoutes() {
           element={
             <ProtectedAppRoute>
               <LibraryPage />
+            </ProtectedAppRoute>
+          }
+        />
+        <Route
+          path="/app/builder"
+          element={
+            <ProtectedAppRoute>
+              <CircuitBuilderPage />
             </ProtectedAppRoute>
           }
         />

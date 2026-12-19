@@ -116,7 +116,10 @@ export default function LibraryPage() {
                 : 'Start with a foundational circuit, test predictions before running simulations, and build verified mastery.'}
             </p>
           </div>
-          <div className="dashboard-welcome-actions">
+          <div className="dashboard-welcome-actions" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <Link className="button button-small button-primary" to="/app/builder">
+              Open Circuit Builder <ArrowRight size={15} />
+            </Link>
             <button
               type="button"
               className="reset-button"

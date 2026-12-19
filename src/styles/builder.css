@@ -1,0 +1,187 @@
+/* Phase 3 — Interactive Digital Logic Circuit Builder */
+.builder-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 24px 36px;
+}
+
+.builder-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.builder-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.builder-name-input {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--text-supporting, 15.5px);
+  font-weight: 600;
+  min-width: 190px;
+}
+
+.builder-workspace-grid {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr) 300px;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.builder-palette,
+.builder-inspector {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 680px;
+  overflow-y: auto;
+}
+
+.builder-palette-cat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.builder-palette-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: var(--text-meta, 14px);
+  font-weight: 600;
+  cursor: grab;
+  text-align: left;
+}
+
+.builder-palette-item:hover {
+  border-color: var(--accent);
+}
+
+.builder-canvas-wrap {
+  position: relative;
+  min-height: 560px;
+  background-color: var(--diagram-bg);
+  background-image:
+    linear-gradient(to right, var(--diagram-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--diagram-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.builder-canvas-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-structural);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-meta, 14px);
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+}
+
+.builder-svg {
+  width: 100%;
+  height: 560px;
+  flex: 1;
+  user-select: none;
+  touch-action: none;
+}
+
+.builder-node-body {
+  fill: var(--gate-fill);
+  stroke: var(--gate-stroke);
+  stroke-width: 1.5;
+  rx: 4;
+}
+
+.builder-node.is-selected .builder-node-body {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.builder-wire {
+  fill: none;
+  stroke: var(--wire-idle);
+  stroke-width: 2.2;
+  stroke-dasharray: 6 3;
+  cursor: pointer;
+}
+
+.builder-wire.is-high {
+  stroke: var(--wire-active);
+  stroke-width: 3.2;
+  stroke-dasharray: none;
+}
+
+.builder-wire.is-selected {
+  stroke: var(--error);
+  stroke-width: 3.6;
+}
+
+.builder-pin {
+  fill: var(--bg-primary);
+  stroke: var(--text-primary);
+  stroke-width: 1.6;
+  cursor: crosshair;
+}
+
+.builder-pin.is-high {
+  fill: var(--accent);
+  stroke: var(--accent-ink);
+}
+
+.builder-pin.is-pending {
+  fill: var(--accent);
+  stroke: var(--text-primary);
+  stroke-width: 2.5;
+}
+
+.builder-saved-drawer {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 16px;
+}
+
+@media (max-width: 1120px) {
+  .builder-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+  .builder-palette,
+  .builder-inspector {
+    max-height: none;
+  }
+}
