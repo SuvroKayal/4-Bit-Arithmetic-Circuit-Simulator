@@ -8,7 +8,7 @@ export default function Logo({ compact = false }) {
       aria-label="LUMEN home"
     >
       <span className="logo-mark">
-        <span />
+        <img src="/lumen-logo.png" alt="" aria-hidden="true" />
       </span>
       <span className="logo-type">LUMEN</span>
     </Link>
