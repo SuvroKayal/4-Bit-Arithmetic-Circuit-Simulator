@@ -144,6 +144,22 @@ export async function askWhyApi(payload, signal) {
   });
 }
 
+export async function graphExplainApi(payload, signal) {
+  return request('/instructor/graph-explain', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
+export async function assessAnswerApi(payload, signal) {
+  return request('/instructor/assess', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
 export async function speakTextApi(payload, signal) {
   const response = await fetch(`${API_BASE}/voice/speak`, {
     method: 'POST',

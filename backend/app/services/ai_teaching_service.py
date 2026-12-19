@@ -35,12 +35,18 @@ class DeterministicFallbackProvider:
 
         if level == "simplified":
             explanation = (
-                f"In simple terms, {gate} ({op_id}) takes {inputs_str} and produces {output_str}. "
+                f"In simple terms, {gate} ({op_id}) takes {inputs_str or 'no inputs'} and produces {output_str or '0'}. "
                 f"Rule check: {expr}."
+            )
+        elif level == "technical":
+            seq_note = " (clocked/sequential transition)" if op.get("sequential") else ""
+            explanation = (
+                f"Technical trace at {stage}{seq_note}: {gate} '{op_id}' evaluates [{inputs_str or 'none'}] "
+                f"producing [{output_str or 'none'}] under rule: {expr}."
             )
         else:
             explanation = (
-                f"At {stage}, {gate} operation '{op_id}' evaluates {inputs_str} to produce {output_str} ({expr})."
+                f"At {stage}, {gate} operation '{op_id}' evaluates {inputs_str or 'none'} to produce {output_str or 'none'} ({expr})."
             )
 
         adaptive = payload.get("adaptiveContext") or {}
@@ -89,14 +95,26 @@ def _build_teaching_prompt(payload: dict[str, Any]) -> str:
         if history
         else ""
     )
+    objective_line = (
+        f"Learning Objective: {payload['learningObjective']}\n"
+        if payload.get("learningObjective")
+        else ""
+    )
+    sim_version_line = (
+        f"Simulation Version: {payload['simulationVersion']}\n"
+        if payload.get("simulationVersion")
+        else ""
+    )
     return (
         "You are an honest digital logic tutor. Start with the verified observed result, "
         "explain the digital logic step-by-step without recalculating or overriding any signal values, "
-        "identify common misconceptions, and never praise incorrect answers. "
+        "distinguish a single observed mistake from a recurring inferred misconception, and never praise incorrect answers. "
         "Keep explanations clear, concise, and suitable for both reading and spoken voice playback. "
         "Return JSON with keys: explanation, hint, followUpQuestion.\n"
         f"Circuit: {payload['circuitName']} ({payload['circuitId']})\n"
         f"Level: {payload.get('level', 'standard')}\n"
+        f"{sim_version_line}"
+        f"{objective_line}"
         f"Verified Inputs: {json.dumps(payload.get('inputs', {}))}\n"
         f"Verified Outputs: {json.dumps(payload.get('outputs', {}))}\n"
         f"Operation: {json.dumps(payload['operation'])}\n"

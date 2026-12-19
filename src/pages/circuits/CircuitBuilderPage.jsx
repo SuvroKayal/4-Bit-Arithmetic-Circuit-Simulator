@@ -16,6 +16,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
+import BuilderInstructorPanel from '../../components/builder/BuilderInstructorPanel';
 import { useAuth } from '../../context/AuthContext';
 import {
   deleteSavedCircuitApi,
@@ -78,6 +79,8 @@ export default function CircuitBuilderPage() {
   const [saveDrawerOpen, setSaveDrawerOpen] = useState(false);
   const [savedList, setSavedList] = useState([]);
   const [statusMessage, setStatusMessage] = useState(null);
+  const [simulationVersion, setSimulationVersion] = useState(1);
+  const [activeStepNodeId, setActiveStepNodeId] = useState(null);
   const dragRef = useRef(null);
 
   const graph = history.present;
@@ -88,6 +91,7 @@ export default function CircuitBuilderPage() {
       present: nextGraph,
       future: [],
     }));
+    setSimulationVersion((v) => v + 1);
   };
 
   const undo = () => {
@@ -589,7 +593,7 @@ export default function CircuitBuilderPage() {
                   const spec = COMPONENT_REGISTRY[node.type];
                   if (!spec) return null;
                   const { width, height } = getNodeDimensions(spec);
-                  const isSelected = selectedNodeId === node.id;
+                  const isSelected = selectedNodeId === node.id || activeStepNodeId === node.id;
                   const outMap = simResult.nodeOutputs?.[node.id] || {};
                   const isSwitch = node.type === 'SWITCH' || node.type === 'CLOCK';
                   const probeVal = node.type === 'PROBE' ? outMap.value ?? 0 : null;
@@ -838,6 +842,15 @@ export default function CircuitBuilderPage() {
             </div>
           </aside>
         </div>
+
+        <BuilderInstructorPanel
+          circuitName={circuitName}
+          graph={graph}
+          seqState={seqState}
+          simResult={simResult}
+          simulationVersion={simulationVersion}
+          onActiveStepNodeChange={setActiveStepNodeId}
+        />
       </main>
     </WorkspaceLayout>
   );
