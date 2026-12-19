@@ -146,3 +146,40 @@ export async function askWhyApi(payload, signal) {
     signal,
   });
 }
+
+export async function speakTextApi(payload, signal) {
+  const session = getActiveSession();
+  const authHeaders = session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {};
+  const response = await fetch(`${API_BASE}/voice/speak`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    body: JSON.stringify({
+      text: payload?.text || '',
+      language: payload?.language || 'en',
+      voice: payload?.voice || 'configured_voice',
+      style: payload?.style || 'warm_teacher',
+    }),
+    signal,
+  });
+
+  if (!response.ok) {
+    let errPayload = null;
+    try {
+      errPayload = await response.json();
+    } catch {
+      errPayload = null;
+    }
+    const detailMessage =
+      typeof errPayload?.detail === 'string'
+        ? errPayload.detail
+        : `Voice synthesis failed with status ${response.status}.`;
+    throw new ApiError(detailMessage, response.status, errPayload?.detail || null);
+  }
+
+  const blob = await response.blob();
+  return {
+    blob,
+    contentType: response.headers.get('content-type') || 'audio/wav',
+    provider: response.headers.get('x-lumen-tts-provider') || 'external',
+  };
+}

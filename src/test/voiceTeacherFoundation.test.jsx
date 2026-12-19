@@ -48,9 +48,12 @@ describe('Voice Teacher Foundation (History & TTS Interruption)', () => {
       expect(screen.getByText('Both A and B are 0, so Sum is 0.')).toBeInTheDocument();
     });
 
+    vi.spyOn(api, 'speakTextApi').mockRejectedValue(new api.ApiError('TTS disabled', 503));
     const listenBtn = screen.getByRole('button', { name: /Listen/i });
     fireEvent.click(listenBtn);
-    expect(window.speechSynthesis.speak).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(window.speechSynthesis.speak).toHaveBeenCalledTimes(1);
+    });
 
     const stopBtn = screen.getByRole('button', { name: /Stop Voice/i });
     fireEvent.click(stopBtn);

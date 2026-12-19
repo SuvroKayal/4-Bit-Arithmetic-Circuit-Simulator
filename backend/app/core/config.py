@@ -298,3 +298,43 @@ def get_monitoring_settings() -> MonitoringSettings:
         enabled=enabled,
         traces_sample_rate=rate,
     )
+
+
+@dataclass(frozen=True)
+class TTSSettings:
+    enabled: bool
+    provider: str
+    service_url: str
+    service_token: str
+    timeout_seconds: float
+    max_text_length: int
+    require_auth: bool
+
+
+def get_tts_settings() -> TTSSettings:
+    load_backend_env()
+    enabled_raw = (os.getenv("LUMEN_TTS_ENABLED") or os.getenv("TTS_ENABLED") or "false").strip().lower()
+    enabled = enabled_raw in ("1", "true", "yes", "on")
+    provider = (os.getenv("LUMEN_TTS_PROVIDER") or os.getenv("TTS_PROVIDER") or "qwen3").strip().lower()
+    service_url = (os.getenv("LUMEN_TTS_SERVICE_URL") or os.getenv("TTS_SERVICE_URL") or "").strip()
+    service_token = (os.getenv("LUMEN_TTS_SERVICE_TOKEN") or os.getenv("TTS_SERVICE_TOKEN") or "").strip()
+    try:
+        timeout = max(1.0, min(30.0, float(os.getenv("LUMEN_TTS_TIMEOUT_SECONDS", "12.0"))))
+    except ValueError:
+        timeout = 12.0
+    try:
+        max_len = max(100, min(4000, int(os.getenv("LUMEN_TTS_MAX_TEXT_LENGTH", "1200"))))
+    except ValueError:
+        max_len = 1200
+    require_auth_raw = os.getenv("LUMEN_TTS_REQUIRE_AUTH", "false").strip().lower()
+    require_auth = require_auth_raw in ("1", "true", "yes", "on")
+
+    return TTSSettings(
+        enabled=enabled,
+        provider=provider,
+        service_url=service_url,
+        service_token=service_token,
+        timeout_seconds=timeout,
+        max_text_length=max_len,
+        require_auth=require_auth,
+    )

@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, HelpCircle, Mic, MicOff, Play, Volume2, VolumeX } from 'lucide-react';
+import { CheckCircle2, HelpCircle, Mic, MicOff, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { speakTextApi } from '../../services/api';
 import {
   isSpeechRecognitionSupported,
   isVoiceSupported,
+  pauseAudio,
+  pauseSpeech,
+  playAudioBlob,
+  resumeAudio,
+  resumeSpeech,
   speakText,
   startSpeechRecognition,
+  stopAudio,
   stopSpeech,
 } from '../../utils/voiceEngine';
 
@@ -103,26 +110,43 @@ export default function PredictionResultStrip({
   const [askQuestion, setAskQuestion] = useState('');
   const [speechState, setSpeechState] = useState('idle'); // idle | listening | processing | success | error
   const [speechMessage, setSpeechMessage] = useState(null);
-  const [ttsSpeaking, setTtsSpeaking] = useState(false);
+  const [audioState, setAudioState] = useState('idle'); // idle | loading | playing | paused | error
+  const [audioMode, setAudioMode] = useState(null); // external | browser | null
+  const [audioMessage, setAudioMessage] = useState(null);
   const recognitionRef = useRef(null);
+  const audioAbortRef = useRef(null);
   const sttSupported = isSpeechRecognitionSupported();
   const ttsSupported = isVoiceSupported();
+
+  const stopAllAudio = () => {
+    audioAbortRef.current?.abort();
+    audioAbortRef.current = null;
+    stopAudio();
+    stopSpeech();
+    setAudioState('idle');
+    setAudioMode(null);
+  };
 
   useEffect(() => {
     setAskQuestion('');
     setSpeechState('idle');
     setSpeechMessage(null);
-    setTtsSpeaking(false);
-    stopSpeech();
+    setAudioMessage(null);
+    stopAllAudio();
     return () => {
       recognitionRef.current?.cancel();
-      stopSpeech();
+      stopAllAudio();
     };
   }, [circuit.id]);
 
+  useEffect(() => {
+    stopAllAudio();
+    setAudioMessage(null);
+  }, [askWhyResult]);
+
   const handleMicToggle = () => {
-    stopSpeech();
-    setTtsSpeaking(false);
+    stopAllAudio();
+    setAudioMessage(null);
     if (speechState === 'listening' || speechState === 'processing') {
       recognitionRef.current?.cancel();
       recognitionRef.current = null;
@@ -164,6 +188,78 @@ export default function PredictionResultStrip({
   const updatePred = (key, raw, isFourBit) => {
     const cleaned = raw.replace(/[^01]/g, '').slice(0, isFourBit ? 4 : 1);
     setPrediction((prev) => ({ ...prev, [key]: cleaned }));
+  };
+
+  const handleListen = async () => {
+    if (!askWhyResult?.explanation) return;
+    stopAllAudio();
+    setAudioMessage(null);
+    const spoken = `${askWhyResult.explanation} ${askWhyResult.hint ? `Hint: ${askWhyResult.hint}` : ''}`.trim();
+    const controller = new AbortController();
+    audioAbortRef.current = controller;
+    setAudioState('loading');
+
+    try {
+      const audioPayload = await speakTextApi(
+        {
+          text: spoken,
+          language: 'en',
+          voice: 'configured_voice',
+          style: 'warm_teacher',
+        },
+        controller.signal
+      );
+      if (controller.signal.aborted) return;
+      setAudioMode('external');
+      playAudioBlob(audioPayload.blob, {
+        onStart: () => setAudioState('playing'),
+        onPause: () => setAudioState('paused'),
+        onResume: () => setAudioState('playing'),
+        onEnd: () => {
+          setAudioState('idle');
+          setAudioMode(null);
+        },
+        onError: (msg) => {
+          setAudioState('error');
+          setAudioMode(null);
+          setAudioMessage(msg || 'Generated audio playback failed.');
+        },
+      });
+    } catch (err) {
+      if (controller.signal.aborted || err?.name === 'AbortError') return;
+      if (ttsSupported) {
+        setAudioMode('browser');
+        setAudioMessage('External expressive TTS unavailable; using browser voice fallback.');
+        speakText(spoken, {
+          onStart: () => setAudioState('playing'),
+          onEnd: () => {
+            setAudioState('idle');
+            setAudioMode(null);
+          },
+          onError: (msg) => {
+            setAudioState('error');
+            setAudioMode(null);
+            setAudioMessage(msg || 'Browser voice fallback failed.');
+          },
+        });
+      } else {
+        setAudioState('error');
+        setAudioMode(null);
+        setAudioMessage(err?.message || 'Audio generation is currently unavailable.');
+      }
+    }
+  };
+
+  const handlePauseResumeAudio = () => {
+    if (audioState === 'playing') {
+      if (audioMode === 'external') pauseAudio();
+      else pauseSpeech();
+      setAudioState('paused');
+    } else if (audioState === 'paused') {
+      if (audioMode === 'external') resumeAudio();
+      else resumeSpeech();
+      setAudioState('playing');
+    }
   };
 
   return (
@@ -291,35 +387,8 @@ export default function PredictionResultStrip({
         )}
         {askWhyResult && (
           <div className="ai-explain-card" role="region" aria-label="Ask Why explanation">
-            <div
-              className="ai-explain-meta mono"
-              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
-            >
-              <span>
-                ASK WHY • {askWhyResult.source === 'ai' ? askWhyResult.provider.toUpperCase() : 'DETERMINISTIC FALLBACK'}
-              </span>
-              {ttsSupported && (
-                <button
-                  type="button"
-                  className="button button-small button-secondary"
-                  onClick={() => {
-                    if (ttsSpeaking) {
-                      stopSpeech();
-                      setTtsSpeaking(false);
-                      return;
-                    }
-                    const spoken = `${askWhyResult.explanation} ${askWhyResult.hint ? `Hint: ${askWhyResult.hint}` : ''}`.trim();
-                    speakText(spoken, {
-                      onStart: () => setTtsSpeaking(true),
-                      onEnd: () => setTtsSpeaking(false),
-                      onError: () => setTtsSpeaking(false),
-                    });
-                  }}
-                >
-                  {ttsSpeaking ? <VolumeX size={14} /> : <Volume2 size={14} />}
-                  {ttsSpeaking ? 'Stop Voice' : 'Listen'}
-                </button>
-              )}
+            <div className="ai-explain-meta mono">
+              ASK WHY • {askWhyResult.source === 'ai' ? askWhyResult.provider.toUpperCase() : 'DETERMINISTIC FALLBACK'}
             </div>
             <p>{askWhyResult.explanation}</p>
             <p className="ai-followup">
@@ -328,6 +397,76 @@ export default function PredictionResultStrip({
             <p className="ai-followup">
               <strong>Check:</strong> {askWhyResult.followUpQuestion}
             </p>
+
+            <div
+              className="ai-audio-bar"
+              style={{
+                marginTop: '12px',
+                paddingTop: '10px',
+                borderTop: '1px solid var(--border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <span className="ai-explain-meta mono">
+                AUDIO PLAYBACK •{' '}
+                {audioState === 'loading'
+                  ? 'GENERATING AUDIO…'
+                  : audioState === 'playing'
+                    ? audioMode === 'external'
+                      ? 'EXPRESSIVE AI VOICE'
+                      : 'BROWSER VOICE'
+                    : audioState === 'paused'
+                      ? 'PAUSED'
+                      : audioState === 'error'
+                        ? 'UNAVAILABLE'
+                        : 'READY (ON DEMAND)'}
+              </span>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {audioState === 'idle' || audioState === 'error' ? (
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    onClick={handleListen}
+                  >
+                    <Volume2 size={14} /> Listen
+                  </button>
+                ) : (
+                  <>
+                    {(audioState === 'playing' || audioState === 'paused') && (
+                      <button
+                        type="button"
+                        className="button button-small button-secondary"
+                        onClick={handlePauseResumeAudio}
+                      >
+                        {audioState === 'paused' ? <Play size={14} /> : <Pause size={14} />}
+                        {audioState === 'paused' ? 'Resume' : 'Pause'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="button button-small button-secondary"
+                      onClick={stopAllAudio}
+                    >
+                      <VolumeX size={14} /> Stop Voice
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+            {audioMessage && (
+              <p
+                role="status"
+                aria-live="polite"
+                className={audioState === 'error' ? 'voice-error-note' : 'ai-explain-meta'}
+                style={{ marginTop: '6px' }}
+              >
+                {audioMessage}
+              </p>
+            )}
             {askWhyHistory.length > 2 && (
               <div className="ai-history-list" style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid var(--border)' }}>
                 <div className="ai-explain-meta mono">RECENT CONTEXT ({askWhyHistory.length} TURNS)</div>

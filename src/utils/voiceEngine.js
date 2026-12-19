@@ -1,3 +1,91 @@
+let activeAudio = null;
+let activeAudioUrl = null;
+
+export function stopAudio() {
+  if (activeAudio) {
+    try {
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+    } catch {
+      // Ignore audio element stop errors
+    }
+    activeAudio = null;
+  }
+  if (activeAudioUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    try {
+      URL.revokeObjectURL(activeAudioUrl);
+    } catch {
+      // Ignore URL cleanup errors
+    }
+    activeAudioUrl = null;
+  }
+}
+
+export function pauseAudio() {
+  if (!activeAudio) return;
+  try {
+    activeAudio.pause();
+  } catch {
+    // Ignore
+  }
+}
+
+export function resumeAudio() {
+  if (!activeAudio) return;
+  try {
+    const maybePromise = activeAudio.play?.();
+    if (maybePromise && typeof maybePromise.catch === 'function') {
+      maybePromise.catch(() => {});
+    }
+  } catch {
+    // Ignore
+  }
+}
+
+export function playAudioBlob(blob, { onStart, onPause, onResume, onEnd, onError } = {}) {
+  stopAudio();
+  if (!blob || typeof Audio === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    onError?.('Audio playback is unavailable in this browser.');
+    return null;
+  }
+
+  try {
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    activeAudio = audio;
+    activeAudioUrl = url;
+
+    audio.onplay = () => onStart?.();
+    audio.onpause = () => {
+      if (!audio.ended && activeAudio === audio) {
+        onPause?.();
+      }
+    };
+    audio.onplaying = () => onResume?.();
+    audio.onended = () => {
+      stopAudio();
+      onEnd?.();
+    };
+    audio.onerror = () => {
+      stopAudio();
+      onError?.('Generated audio could not be played.');
+    };
+
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        stopAudio();
+        onError?.('Audio playback was blocked or failed.');
+      });
+    }
+    return audio;
+  } catch {
+    stopAudio();
+    onError?.('Audio playback could not be started.');
+    return null;
+  }
+}
+
 export function isVoiceSupported() {
   return (
     typeof window !== 'undefined' &&

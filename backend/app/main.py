@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import auth, circuits, feedback, health, instructor, learning, suggestions
+from app.api.routes import auth, circuits, feedback, health, instructor, learning, suggestions, voice
 from app.core.config import get_cors_origins
 from app.core.monitoring import capture_backend_exception
 
@@ -38,6 +38,7 @@ def create_app() -> FastAPI:
     app.include_router(instructor.router, prefix="/api")
     app.include_router(learning.router, prefix="/api")
     app.include_router(suggestions.router, prefix="/api")
+    app.include_router(voice.router, prefix="/api")
 
     return app
 
