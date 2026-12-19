@@ -1,13 +1,16 @@
 from fastapi import APIRouter
 
+from app.core.database import db_manager
+
 router = APIRouter(tags=["health"])
 
 
 @router.get("/health")
-def health_check() -> dict:
+async def health_check() -> dict:
+    db_health = await db_manager.ping()
     return {
         "status": "ok",
         "service": "lumen-backend",
-        "mode": "demo",
-        "persistence": "in-memory",
+        "database": db_health["status"],
+        "databaseName": db_health["database"],
     }

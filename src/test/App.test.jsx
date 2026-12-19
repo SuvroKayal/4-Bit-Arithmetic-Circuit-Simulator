@@ -279,7 +279,8 @@ describe('LUMEN Platform — Phase B', () => {
     fetchMock.mockClear();
     renderAt('/app/circuit/adder-4bit?A=99&B=2');
     expect(screen.getByRole('alert')).toHaveTextContent(/between 0 and 15/i);
-    expect(fetchMock).not.toHaveBeenCalled();
+    const circuitCalls = fetchMock.mock.calls.filter(([url]) => String(url).includes('/api/circuits'));
+    expect(circuitCalls).toHaveLength(0);
   });
 
   it('updates circuit inputs, URL, and highlights row when clicking a Truth Table row', async () => {

@@ -157,8 +157,8 @@ Student interaction
 
 ## 13. Consolidated 5-Phase Development Roadmap
 
-1. **Phase 1 — Product Specification and Architecture (Current):** Codebase audit (`docs/ARCHITECTURE_AUDIT.md`) and consolidated `MASTER_SPEC.md`.
-2. **Phase 2 — Backend, MongoDB and Google Authentication:** Replace Supabase/SQLite stores with MongoDB repositories, implement Google Sign-In verification (`POST /api/auth/google`), and migrate feedback, suggestions, and learning records.
+1. **Phase 1 — Product Specification and Architecture** *(Completed)*
+2. **Phase 2 — Backend, MongoDB and Google Authentication** *(Completed: `AsyncMongoClient` lifecycle & indexes, `MongoLearningRepository`, Google ID token verification + `HttpOnly` sessions, protected `/api/learning/*` & `/api/auth/*` endpoints, frontend `AuthContext`, `/login` page, and `ProtectedAppRoute`)*
 3. **Phase 3 — Complete Interactive Circuit Simulator:** Implement unified component registry, circuit graph/wire validation, sequential clock-driven engine, drag-and-drop Circuit Builder canvas, and `saved_circuits` persistence + MAKAUT study circuits.
 4. **Phase 4 — Adaptive AI Teacher:** Wire automatic live (debounced/stale-safe) and step-by-step Gemini explanations to both custom and study circuits, grounded in deterministic traces and MongoDB misconception/mastery evidence.
 5. **Phase 5 — Student Experience and Production Release:** Full Learning Intelligence Dashboard, self-service data export/deletion, live responsive browser verification (`360px`–`1920px`), deployment hardening, and production acceptance audit.

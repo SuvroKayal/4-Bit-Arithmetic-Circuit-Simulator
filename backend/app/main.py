@@ -1,25 +1,38 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routes import auth, circuits, feedback, health, instructor, learning, suggestions, voice
 from app.core.config import get_cors_origins
+from app.core.database import db_manager
 from app.core.monitoring import capture_backend_exception
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    await db_manager.connect()
+    try:
+        yield
+    finally:
+        await db_manager.close()
 
 
 def create_app() -> FastAPI:
     app = FastAPI(
         title="LUMEN Backend API",
-        version="0.1.0",
+        version="0.2.0",
         description="Deterministic digital logic simulation API for the LUMEN engineering learning platform.",
+        lifespan=lifespan,
     )
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=get_cors_origins(),
-        allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type"],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization"],
     )
 
     @app.exception_handler(Exception)

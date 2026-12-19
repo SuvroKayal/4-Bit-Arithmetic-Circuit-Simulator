@@ -16,7 +16,7 @@ def test_health_endpoint():
     body = res.json()
     assert body["status"] == "ok"
     assert body["service"] == "lumen-backend"
-    assert body["persistence"] == "in-memory"
+    assert body["database"] in ("unconfigured", "connected", "unavailable")
 
 
 def test_list_circuits_returns_all_six():

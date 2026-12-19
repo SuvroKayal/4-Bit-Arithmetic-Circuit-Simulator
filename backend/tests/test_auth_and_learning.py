@@ -49,8 +49,8 @@ def test_auth_status_me_logout_and_token_validation(monkeypatch):
 
     status = client.get("/api/auth/status")
     assert status.status_code == 200
-    assert status.json()["configured"] is True
-    assert "ES256" in status.json()["permittedAlgorithms"]
+    assert status.json()["provider"] == "google"
+    assert status.json()["configured"] is False
 
     # Unauthenticated /me -> 401
     assert client.get("/api/auth/me").status_code == 401

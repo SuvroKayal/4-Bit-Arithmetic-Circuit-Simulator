@@ -1,20 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
   BookOpenCheck,
   CircuitBoard,
   Globe2,
+  LogOut,
   Menu,
   Send,
+  User,
   X,
 } from 'lucide-react';
 import Logo from '../components/common/Logo';
 import ThemeToggle from '../components/common/ThemeToggle';
+import { useAuth } from '../context/AuthContext';
 
 export default function WorkspaceLayout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user, authConfigured, logout } = useAuth();
+  const navigate = useNavigate();
   const [readingMode, setReadingMode] = useState(() => {
     try {
       return localStorage.getItem('lumen-reading-mode') === 'true';
@@ -64,10 +69,38 @@ export default function WorkspaceLayout({ children }) {
           <div className="demo-callout">
             <span className="status-dot" />
             <div>
-              <strong>Demo release</strong>
-              <span>No account required</span>
+              {user ? (
+                <>
+                  <strong>{user.displayName || user.email}</strong>
+                  <span>Google account</span>
+                </>
+              ) : (
+                <>
+                  <strong>{authConfigured ? 'Guest session' : 'Local workspace'}</strong>
+                  <span>{authConfigured ? 'Sign in required' : 'No account required'}</span>
+                </>
+              )}
             </div>
           </div>
+          {user ? (
+            <button
+              type="button"
+              className="back-site"
+              style={{ width: '100%', background: 'none', border: 0, cursor: 'pointer', textAlign: 'left' }}
+              onClick={async () => {
+                await logout();
+                navigate('/login', { replace: true });
+              }}
+            >
+              <LogOut size={15} />
+              Sign out
+            </button>
+          ) : (
+            <Link to="/login" className="back-site" style={{ marginBottom: '6px' }}>
+              <User size={15} />
+              Sign in with Google
+            </Link>
+          )}
           <Link to="/" className="back-site">
             <ArrowRight size={15} className="rotate-180" />
             Back to home

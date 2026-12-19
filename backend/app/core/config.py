@@ -161,6 +161,13 @@ def get_feedback_settings() -> FeedbackSettings:
 
 @dataclass(frozen=True)
 class AuthSettings:
+    google_client_id: str
+    session_secret: str
+    session_ttl_seconds: int
+    cookie_name: str
+    cookie_secure: bool
+    google_jwks_url: str
+    google_issuers: tuple[str, ...]
     supabase_url: str
     jwt_secret: str
     jwt_issuer: str
@@ -170,6 +177,19 @@ class AuthSettings:
 
 
 def get_auth_settings() -> AuthSettings:
+    load_backend_env()
+    google_client_id = (os.getenv("GOOGLE_CLIENT_ID") or os.getenv("VITE_GOOGLE_CLIENT_ID") or "").strip()
+    session_secret = (os.getenv("LUMEN_AUTH_SECRET") or os.getenv("SUPABASE_JWT_SECRET") or "").strip()
+    try:
+        session_ttl = max(300, min(604800, int(os.getenv("LUMEN_SESSION_TTL_SECONDS", "86400"))))
+    except ValueError:
+        session_ttl = 86400
+    cookie_name = os.getenv("LUMEN_SESSION_COOKIE_NAME", "lumen_session").strip() or "lumen_session"
+    cookie_secure = os.getenv("LUMEN_COOKIE_SECURE", "false").strip().lower() in ("1", "true", "yes", "on")
+    google_jwks_url = (
+        os.getenv("LUMEN_GOOGLE_JWKS_URL") or "https://www.googleapis.com/oauth2/v3/certs"
+    ).strip()
+
     supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
     jwt_secret = os.getenv("SUPABASE_JWT_SECRET", "").strip()
     jwt_issuer = os.getenv("LUMEN_JWT_ISSUER", "").strip()
@@ -187,6 +207,13 @@ def get_auth_settings() -> AuthSettings:
         jwks_url = f"{supabase_url}/auth/v1/.well-known/jwks.json"
 
     return AuthSettings(
+        google_client_id=google_client_id,
+        session_secret=session_secret,
+        session_ttl_seconds=session_ttl,
+        cookie_name=cookie_name,
+        cookie_secure=cookie_secure,
+        google_jwks_url=google_jwks_url,
+        google_issuers=("https://accounts.google.com", "accounts.google.com"),
         supabase_url=supabase_url,
         jwt_secret=jwt_secret,
         jwt_issuer=jwt_issuer,
@@ -194,6 +221,24 @@ def get_auth_settings() -> AuthSettings:
         permitted_algorithms=permitted,
         jwks_url=jwks_url,
     )
+
+
+@dataclass(frozen=True)
+class MongoSettings:
+    uri: str
+    db_name: str
+    timeout_ms: int
+
+
+def get_mongo_settings() -> MongoSettings:
+    load_backend_env()
+    uri = (os.getenv("MONGODB_URI") or os.getenv("LUMEN_MONGODB_URI") or "").strip()
+    db_name = (os.getenv("MONGODB_DB_NAME") or "lumen").strip() or "lumen"
+    try:
+        timeout_ms = max(1000, min(30000, int(os.getenv("MONGODB_TIMEOUT_MS", "5000"))))
+    except ValueError:
+        timeout_ms = 5000
+    return MongoSettings(uri=uri, db_name=db_name, timeout_ms=timeout_ms)
 
 
 @dataclass(frozen=True)

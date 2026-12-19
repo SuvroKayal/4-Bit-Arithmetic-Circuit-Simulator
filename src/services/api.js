@@ -1,5 +1,3 @@
-import { getActiveSession } from './supabaseAuth';
-
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 export class ApiError extends Error {
@@ -60,10 +58,9 @@ export function validateCircuitInputs(circuitId, inputs) {
 }
 
 async function request(path, options = {}) {
-  const session = getActiveSession();
-  const authHeaders = session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {};
   const response = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...authHeaders, ...(options.headers || {}) },
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
     ...options,
   });
 
@@ -148,11 +145,10 @@ export async function askWhyApi(payload, signal) {
 }
 
 export async function speakTextApi(payload, signal) {
-  const session = getActiveSession();
-  const authHeaders = session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {};
   const response = await fetch(`${API_BASE}/voice/speak`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       text: payload?.text || '',
     }),

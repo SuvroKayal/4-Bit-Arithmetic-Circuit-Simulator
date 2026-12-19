@@ -17,7 +17,7 @@ import WorkspaceLayout from '../../layouts/WorkspaceLayout';
 import CircuitCard from '../../components/common/CircuitCard';
 import { circuits } from '../../data';
 import { submitFeedbackApi } from '../../services/api';
-import { getActiveSession } from '../../services/supabaseAuth';
+import { useAuth } from '../../context/AuthContext';
 import { getProgressSummary, loadProgress, resetProgress } from '../../utils/progressStore';
 
 export default function LibraryPage() {
@@ -28,18 +28,18 @@ export default function LibraryPage() {
   const [suggestSent, setSuggestSent] = useState(false);
   const [progress, setProgress] = useState(() => loadProgress());
   const [learningProfile, setLearningProfile] = useState(null);
-  const session = getActiveSession();
+  const { user } = useAuth();
   const summary = getProgressSummary(progress);
 
   useEffect(() => {
-    if (!session?.accessToken) {
+    if (!user) {
       setLearningProfile(null);
       return undefined;
     }
     const controller = new AbortController();
     const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
     fetch(`${apiBase}/learning/profile`, {
-      headers: { Authorization: `Bearer ${session.accessToken}` },
+      credentials: 'include',
       signal: controller.signal,
     })
       .then((res) => (res.ok ? res.json() : null))
@@ -52,7 +52,7 @@ export default function LibraryPage() {
         // Keep honest local state if profile endpoint is unavailable
       });
     return () => controller.abort();
-  }, [session?.accessToken]);
+  }, [user]);
 
   const categories = ['All', 'Multiplexer', 'Arithmetic circuits'];
   const normalizedQuery = query.trim().toLowerCase();
@@ -77,7 +77,7 @@ export default function LibraryPage() {
   const masteredConcepts = learningProfile?.masteredConcepts || [];
   const recentEvents = learningProfile?.recentEvents || [];
 
-  const studentDisplayName = session?.email ? session.email.split('@')[0] : null;
+  const studentDisplayName = user?.displayName || (user?.email ? user.email.split('@')[0] : null);
 
   const handleSuggestSubmit = async (e) => {
     e.preventDefault();
@@ -103,7 +103,7 @@ export default function LibraryPage() {
           <div className="dashboard-welcome-copy">
             <span className="eyebrow">
               <span className="pixel-pulse-sq" aria-hidden="true" />
-              {session ? 'Authenticated Study Workspace' : 'Local Study Workspace'}
+              {user ? 'Authenticated Study Workspace' : 'Local Study Workspace'}
             </span>
             <h1>
               {studentDisplayName

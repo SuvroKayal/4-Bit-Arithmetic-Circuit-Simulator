@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 from fastapi import HTTPException, Request
 
-from app.core.config import AuthSettings, get_auth_settings
+from app.core.config import AuthSettings, get_auth_settings, get_cors_origins
 
 # P-256 curve parameters (FIPS 186-4 / SEC1) for ES256 verification
 _P256_P = 0xFFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF
@@ -162,6 +162,86 @@ def is_token_revoked(token: str) -> bool:
         return True
 
 
+def _b64url_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def create_session_token(
+    *,
+    user_id: str,
+    email: str = "",
+    display_name: str = "",
+    settings: AuthSettings | None = None,
+) -> str:
+    cfg = settings or get_auth_settings()
+    if not cfg.session_secret:
+        raise ValueError("LUMEN_AUTH_SECRET is required to sign session tokens.")
+    now = int(time.time())
+    header = {"alg": "HS256", "typ": "JWT"}
+    payload = {
+        "sub": user_id,
+        "email": email,
+        "name": display_name,
+        "iss": "lumen-api",
+        "aud": "lumen-student",
+        "iat": now,
+        "exp": now + cfg.session_ttl_seconds,
+    }
+    signing_input = (
+        f"{_b64url_encode(json.dumps(header, separators=(',', ':')).encode('utf-8'))}."
+        f"{_b64url_encode(json.dumps(payload, separators=(',', ':')).encode('utf-8'))}"
+    ).encode("ascii")
+    sig = hmac.new(cfg.session_secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    return f"{signing_input.decode('ascii')}.{_b64url_encode(sig)}"
+
+
+def verify_google_id_token(id_token: str, settings: AuthSettings | None = None) -> dict[str, Any] | None:
+    cfg = settings or get_auth_settings()
+    if not cfg.google_client_id or not id_token:
+        return None
+    parts = id_token.split(".")
+    if len(parts) != 3:
+        return None
+    header_b64, payload_b64, sig_b64 = parts
+    try:
+        header = json.loads(_b64url_decode(header_b64))
+        if not isinstance(header, dict) or str(header.get("alg", "")).upper() != "RS256":
+            return None
+        signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
+        sig_bytes = _b64url_decode(sig_b64)
+        keys = _fetch_jwks(cfg.google_jwks_url)
+        kid = header.get("kid")
+        candidates = [k for k in keys if not kid or k.get("kid") == kid]
+        if not any(_verify_rs256(signing_input, sig_bytes, jwk) for jwk in candidates):
+            return None
+
+        claims = json.loads(_b64url_decode(payload_b64))
+        if not isinstance(claims, dict):
+            return None
+        now = time.time()
+        exp = claims.get("exp")
+        if exp is None or float(exp) < now:
+            return None
+        if claims.get("iss") not in cfg.google_issuers:
+            return None
+        if claims.get("aud") != cfg.google_client_id:
+            return None
+        if claims.get("email_verified") is not True:
+            return None
+        sub = str(claims.get("sub") or "").strip()
+        email = str(claims.get("email") or "").strip()
+        if not sub or not email:
+            return None
+        return {
+            "google_sub": sub,
+            "email": email,
+            "display_name": str(claims.get("name") or email.split("@")[0]).strip(),
+            "picture": str(claims.get("picture") or "").strip() or None,
+        }
+    except Exception:
+        return None
+
+
 def verify_jwt_token(token: str, settings: AuthSettings | None = None) -> AuthenticatedStudent | None:
     cfg = settings or get_auth_settings()
     if is_token_revoked(token):
@@ -182,12 +262,17 @@ def verify_jwt_token(token: str, settings: AuthSettings | None = None) -> Authen
 
         signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
         sig_bytes = _b64url_decode(sig_b64)
+        claims = json.loads(_b64url_decode(payload_b64))
+        if not isinstance(claims, dict):
+            return None
 
+        is_lumen_session = claims.get("iss") == "lumen-api" and claims.get("aud") == "lumen-student"
         verified = False
         if alg == "HS256":
-            if not cfg.jwt_secret:
+            secret = cfg.session_secret if is_lumen_session else cfg.jwt_secret
+            if not secret:
                 return None
-            expected_sig = hmac.new(cfg.jwt_secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
+            expected_sig = hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
             verified = hmac.compare_digest(expected_sig, sig_bytes)
         elif alg in ("ES256", "RS256"):
             if not cfg.jwks_url:
@@ -206,10 +291,6 @@ def verify_jwt_token(token: str, settings: AuthSettings | None = None) -> Authen
         if not verified:
             return None
 
-        claims = json.loads(_b64url_decode(payload_b64))
-        if not isinstance(claims, dict):
-            return None
-
         now = time.time()
         exp = claims.get("exp")
         if exp is None or float(exp) < now:
@@ -218,16 +299,17 @@ def verify_jwt_token(token: str, settings: AuthSettings | None = None) -> Authen
         if nbf is not None and float(nbf) > now:
             return None
 
-        if cfg.jwt_issuer and claims.get("iss") != cfg.jwt_issuer:
-            return None
-
-        if cfg.jwt_audience and "aud" in claims:
-            aud = claims["aud"]
-            if isinstance(aud, list):
-                if cfg.jwt_audience not in aud:
-                    return None
-            elif aud != cfg.jwt_audience:
+        if not is_lumen_session:
+            if cfg.jwt_issuer and claims.get("iss") != cfg.jwt_issuer:
                 return None
+
+            if cfg.jwt_audience and "aud" in claims:
+                aud = claims["aud"]
+                if isinstance(aud, list):
+                    if cfg.jwt_audience not in aud:
+                        return None
+                elif aud != cfg.jwt_audience:
+                    return None
 
         sub = claims.get("sub")
         if not isinstance(sub, str) or not sub.strip():
@@ -244,10 +326,24 @@ def verify_jwt_token(token: str, settings: AuthSettings | None = None) -> Authen
 
 def extract_bearer_token(request: Request) -> str | None:
     auth_header = request.headers.get("authorization", "")
-    if not auth_header.lower().startswith("bearer "):
-        return None
-    token = auth_header[7:].strip()
-    return token or None
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header[7:].strip()
+        if token:
+            return token
+    cfg = get_auth_settings()
+    cookie_token = request.cookies.get(cfg.cookie_name, "").strip()
+    return cookie_token or None
+
+
+def _check_cookie_csrf(request: Request) -> None:
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return
+    auth_header = request.headers.get("authorization", "").strip()
+    if auth_header:
+        return
+    origin = request.headers.get("origin", "").strip().rstrip("/")
+    if origin and origin not in get_cors_origins():
+        raise HTTPException(status_code=403, detail="CSRF origin check failed.")
 
 
 def extract_verified_student_id(request: Request) -> str | None:
@@ -259,6 +355,7 @@ def extract_verified_student_id(request: Request) -> str | None:
 
 
 def require_current_student(request: Request) -> AuthenticatedStudent:
+    _check_cookie_csrf(request)
     token = extract_bearer_token(request)
     if not token:
         raise HTTPException(status_code=401, detail="Authentication required.")
